@@ -236,6 +236,179 @@ a{color:var(--accent)}
     </div>
   </section>
 
+  <!-- ===== 決算 ===== -->
+  <section id="tab-earn" class="tab">
+    <div class="card">
+      <h2>決算チェック（5ステップ）</h2>
+      <div class="muted">決算が出たら上から順に当てはめます。見るのは「実績」より<b>市場の期待との差</b>。1つでも欠けると株価は素直に動きません。</div>
+      <div class="grid2" style="margin-top:8px">
+        <div class="field"><label>銘柄</label><input type="text" data-ek="sym" autocapitalize="characters" autocomplete="off" placeholder="例: META"></div>
+        <div class="field"><label>決算期</label><input type="text" data-ek="period" placeholder="例: 2026年4〜6月期"></div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label>発表日</label><input type="date" data-ek="date"></div>
+        <div class="field"><label>発表のタイミング</label><select data-ek="timing"><option value="after">引け後</option><option value="before">寄り前</option></select></div>
+      </div>
+      <div class="muted" id="ekReaction"></div>
+    </div>
+
+    <details class="card" id="ekPrep">
+      <summary style="cursor:pointer;font-weight:700">🗓 決算の前に：またいで持つか、外すか</summary>
+      <div class="muted" style="margin:6px 0">決算直後は10%以上動くことも珍しくありません。当日の朝ではなく、<b>1週間前までに</b>決めてメモしておきます。</div>
+      <div class="seg" id="ekHoldSeg" style="margin:8px 0">
+        <button data-v="hold">またいで持つ</button><button data-v="exit">いったん外す</button><button data-v="none">未保有</button>
+      </div>
+      <h3>またいで持つ条件</h3>
+      <label class="chk"><input type="checkbox" data-ek="h_long"><span class="t">長く持つつもりで買っている</span></label>
+      <label class="chk"><input type="checkbox" data-ek="h_cash"><span class="t">下がったときに買い増せる余力がある</span></label>
+      <label class="chk"><input type="checkbox" data-ek="h_reason"><span class="t">内容が悪くても持ち続ける理由を説明できる</span></label>
+      <h3>いったん外す条件</h3>
+      <label class="chk"><input type="checkbox" data-ek="x_short"><span class="t">短期の値幅を狙って入っている</span></label>
+      <label class="chk"><input type="checkbox" data-ek="x_priced"><span class="t">期待が上がりきっていて、上振れしても反応が鈍そう</span></label>
+      <label class="chk"><input type="checkbox" data-ek="x_calm"><span class="t">下がったときに冷静でいられる自信がない</span></label>
+      <div class="muted" id="ekHoldHint" style="margin-top:6px"></div>
+    </details>
+
+    <!-- STEP1 -->
+    <div class="card">
+      <h2><span class="pill b">STEP1</span> 予想を超えたか <span id="ekJ1" class="pill n" style="margin-left:auto">—</span></h2>
+      <div class="muted">売上とEPS（1株当たり利益）を市場予想（コンセンサス）と比べる。「前年比○%増」だけで判断しない。</div>
+      <div class="grid2">
+        <div class="field"><label>売上 実績（億ドル）</label><input type="number" inputmode="decimal" step="any" data-ek="revA"></div>
+        <div class="field"><label>売上 市場予想（億ドル）</label><input type="number" inputmode="decimal" step="any" data-ek="revE"></div>
+        <div class="field"><label>EPS 実績（$）</label><input type="number" inputmode="decimal" step="any" data-ek="epsA"></div>
+        <div class="field"><label>EPS 市場予想（$）</label><input type="number" inputmode="decimal" step="any" data-ek="epsE"></div>
+      </div>
+      <div class="muted" id="ekC1"></div>
+      <div class="muted" style="margin-top:4px">📍 プレスリリース1ページ目（Revenue / EPS・Diluted EPS）。EPSは調整後（Adjusted）かGAAPかを揃えて比べる。</div>
+      <label class="chk"><input type="checkbox" data-ek="c1"><span class="t">1. 売上は市場予想を上回ったか</span></label>
+      <label class="chk"><input type="checkbox" data-ek="c2"><span class="t">2. EPSは市場予想を上回ったか</span></label>
+    </div>
+
+    <!-- STEP2 -->
+    <div class="card">
+      <h2><span class="pill b">STEP2</span> 次の見通しは <span id="ekJ2" class="pill n" style="margin-left:auto">—</span></h2>
+      <div class="muted">ここが最も重い。会社自身が出す「次の3か月」の予想（ガイダンス）を、レンジの真ん中で市場予想と比べる。</div>
+      <div class="grid2">
+        <div class="field"><label>次期ガイダンス 下限（億ドル）</label><input type="number" inputmode="decimal" step="any" data-ek="gLo"></div>
+        <div class="field"><label>次期ガイダンス 上限（億ドル）</label><input type="number" inputmode="decimal" step="any" data-ek="gHi"></div>
+      </div>
+      <div class="field"><label>次期の市場予想（億ドル）</label><input type="number" inputmode="decimal" step="any" data-ek="gE"></div>
+      <div class="field"><label>通期見通し</label><select data-ek="fy"><option value="">—</option><option value="up">上方修正（引き上げ）</option><option value="flat">据え置き</option><option value="down">下方修正（引き下げ）</option><option value="na">出していない</option></select></div>
+      <div class="field"><label>見通しを変えた理由（会社の説明）</label><select data-ek="gWhy"><option value="">—</option><option value="temp">一時的な要因</option><option value="invest">将来への先行投資</option><option value="demand">需要の減少・成長の鈍化</option><option value="cons">控えめに出しているだけ</option></select></div>
+      <div class="muted" id="ekC2"></div>
+      <div class="muted" style="margin-top:4px">📍 プレスリリース末尾（Outlook / Guidance）。理由は決算説明会の冒頭コメントに本音が出る。設備投資の見通し（CapEx guidance）も確認。</div>
+      <label class="chk"><input type="checkbox" data-ek="c3"><span class="t">3. 次の四半期の見通しは市場予想と比べてどうか</span></label>
+      <label class="chk"><input type="checkbox" data-ek="c4"><span class="t">4. 通期の見通しを上げたか下げたか</span></label>
+      <label class="chk"><input type="checkbox" data-ek="c5"><span class="t">5. 会社はその理由を何と説明しているか</span></label>
+    </div>
+
+    <!-- STEP3 -->
+    <div class="card">
+      <h2><span class="pill b">STEP3</span> 成長の中身は <span id="ekJ3" class="pill n" style="margin-left:auto">—</span></h2>
+      <div class="muted">100ドル売って、いくら残ったか。売上が増えても、費用がそれ以上に増えていれば利益率は下がる。</div>
+      <div class="grid2">
+        <div class="field"><label>営業利益率 今回（%）</label><input type="number" inputmode="decimal" step="any" data-ek="mNow"></div>
+        <div class="field"><label>営業利益率 前年同期（%）</label><input type="number" inputmode="decimal" step="any" data-ek="mPrev"></div>
+        <div class="field"><label>売上の伸び 前年比（%）</label><input type="number" inputmode="decimal" step="any" data-ek="revG"></div>
+        <div class="field"><label>費用の伸び 前年比（%）</label><input type="number" inputmode="decimal" step="any" data-ek="costG"></div>
+      </div>
+      <div class="field"><label>増えた費用の中身</label><select data-ek="costType"><option value="">—</option><option value="once">主に一度きり（訴訟・リストラ等）</option><option value="cont">主にこれからも続く（減価償却・人件費等）</option><option value="mix">両方</option><option value="nochg">費用は売上ほど増えていない</option></select></div>
+      <div class="muted" id="ekC3"></div>
+      <div class="muted" style="margin-top:4px">📍 損益計算書（Operating margin / Total costs and expenses）、説明資料の注記、Segment results（利益率の高い事業が伸びたか）。</div>
+      <label class="chk"><input type="checkbox" data-ek="c6"><span class="t">6. 営業利益率は前年と比べて上がったか下がったか</span></label>
+      <label class="chk"><input type="checkbox" data-ek="c7"><span class="t">7. 増えた費用は一度きりか、これからも続くか</span></label>
+    </div>
+
+    <!-- STEP4 -->
+    <div class="card">
+      <h2><span class="pill b">STEP4</span> 現金はいくら残ったか <span id="ekJ4" class="pill n" style="margin-left:auto">—</span></h2>
+      <div class="muted">営業キャッシュフロー − 設備投資 ＝ 手元に残る現金（フリーキャッシュフロー）。設備投資そのものは悪ではない。<b>売上として返ってきているか</b>が大事。</div>
+      <div class="grid2">
+        <div class="field"><label>営業CF（億ドル）</label><input type="number" inputmode="decimal" step="any" data-ek="ocf"></div>
+        <div class="field"><label>設備投資（億ドル）</label><input type="number" inputmode="decimal" step="any" data-ek="capex"></div>
+        <div class="field"><label>設備投資 前年同期（億ドル）</label><input type="number" inputmode="decimal" step="any" data-ek="capexPrev"></div>
+        <div class="field"><label>FCF 前年同期（億ドル）</label><input type="number" inputmode="decimal" step="any" data-ek="fcfPrev"></div>
+      </div>
+      <div class="field"><label>投資は売上・利益に返ってきているか</label><select data-ek="payback"><option value="">—</option><option value="yes">返ってきている（投資先の売上が伸びている）</option><option value="notyet">まだ見えない</option><option value="na">大きな投資はしていない</option></select></div>
+      <div class="muted" id="ekC4"></div>
+      <div class="muted" style="margin-top:4px">📍 キャッシュフロー計算書（Operating cash flow / Capital expenditures）。投資の見返りはセグメント別売上の伸びで確認。</div>
+      <label class="chk"><input type="checkbox" data-ek="c8"><span class="t">8. フリーキャッシュフローは前年と比べてどうか</span></label>
+      <label class="chk"><input type="checkbox" data-ek="c9"><span class="t">9. 設備投資は増えたか。何に使っているか</span></label>
+    </div>
+
+    <!-- STEP5 -->
+    <div class="card">
+      <h2><span class="pill b">STEP5</span> そのお金は誰の売上になるか <span id="ekJ5" class="pill n" style="margin-left:auto">—</span></h2>
+      <div class="muted">使ったお金は消えない。半導体・データセンター・電力・冷却設備など、必ずどこかの会社の売上になる。1社の決算から次のテーマを探す。</div>
+      <div class="field"><label>何に巨額のお金を使おうとしているか</label><input type="text" data-ek="s5use" placeholder="例：AI向けデータセンター"></div>
+      <div class="field"><label>その投資を直接受け取る業界</label><input type="text" data-ek="s5ind" placeholder="例：半導体、サーバー、電力"></div>
+      <div class="field"><label>さらにその先で恩恵を受けそうな企業</label><input type="text" data-ek="s5co" placeholder="例：受注残（Backlog）が伸び始めている会社"></div>
+      <div class="field"><label>この会社自身は</label><select data-ek="s5side"><option value="">—</option><option value="recv">お金を受け取る側（他社の投資が自社の売上になる）</option><option value="spend">お金を使う側</option><option value="none">どちらでもない</option></select></div>
+      <div class="muted" style="margin-top:4px">📍 説明会の冒頭コメント（使い道）、受け取る側の受注残、同業他社の設備投資計画（1社だけか業界全体か）。</div>
+      <label class="chk"><input type="checkbox" data-ek="c10"><span class="t">10. そのお金は、次に誰の売上になりそうか</span></label>
+    </div>
+
+    <!-- まとめ -->
+    <div class="card">
+      <h2>まとめ</h2>
+      <ul class="list signs" id="ekSummary"></ul>
+      <div id="ekVerdict" class="verdict wait">—</div>
+      <div class="muted" id="ekDone"></div>
+    </div>
+
+    <div class="card">
+      <h2>決算メモ</h2>
+      <div class="muted">3か月後に読み返すと、自分の判断のクセが見えてきます。</div>
+      <div class="field"><label>この決算をどう受け止めたか（1行）</label><input type="text" data-ek="memo1"></div>
+      <div class="field"><label>次にとる行動</label><select data-ek="memo2"><option value="">—</option><option>持ち続ける</option><option>買い増す</option><option>外す</option><option>様子を見る</option><option>新しく買う候補にする</option><option>見送る</option></select></div>
+      <div class="field"><label>いまの正直な気持ち（あとでいちばん役に立つ欄）</label><textarea data-ek="memo3"></textarea></div>
+      <div class="range-note" id="ekWarn" style="display:none"></div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn primary" style="flex:1" id="ekSave">決算記録を保存</button>
+        <button class="btn" id="ekNew">新規</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>決算記録</h2>
+      <div id="ekList"></div>
+    </div>
+
+    <details class="card">
+      <summary style="cursor:pointer;font-weight:700">📖 発表後5分の手順・よくある誤読・英語</summary>
+      <h3>発表後5分の手順（各1分）</h3>
+      <ol style="margin:0;padding-left:20px;font-size:14px">
+        <li>市場予想との差（売上・EPS）… プレスリリース1ページ目</li>
+        <li>会社が示す見通し … プレスリリース末尾 / Outlook</li>
+        <li>成長の中身（利益率・費用）… 損益計算書</li>
+        <li>手元に残るキャッシュ … キャッシュフロー計算書</li>
+        <li>そのお金の行き先 … 説明会の冒頭コメント</li>
+      </ol>
+      <div class="muted" style="margin-top:6px">株価を見てから理由を探すのではなく、中身を確認してから株価を見る。発表直後の数分は機械的な売買が中心なので、しばらく置いて落ち着いた方向を見る。</div>
+      <h3>よくある3つの誤読</h3>
+      <ul class="list" style="font-size:14px">
+        <li><b>増収増益だから買い</b> → 前年比ではなく予想比で見る</li>
+        <li><b>PERが低いから割安</b> → 安いのには理由があることが多い。なぜ安いかを確かめる</li>
+        <li><b>下がったから買い増す</b> → 下げの理由がSTEP2やSTEP3にあるなら一時的な下げではない。理由を確かめてから</li>
+      </ul>
+      <h3>探す英単語</h3>
+      <div style="font-size:14px">
+        <div class="kv"><span>Revenue / Sales</span><span>売上</span></div>
+        <div class="kv"><span>EPS（Diluted / Adjusted）</span><span>1株当たり利益</span></div>
+        <div class="kv"><span>Operating margin</span><span>営業利益率</span></div>
+        <div class="kv"><span>Guidance / Outlook</span><span>次の見通し</span></div>
+        <div class="kv"><span>Free cash flow</span><span>手元に残る現金</span></div>
+        <div class="kv"><span>Beat / Miss</span><span>予想を上回った／下回った</span></div>
+        <div class="kv"><span>Consensus / Estimate</span><span>アナリスト予想の平均</span></div>
+        <div class="kv"><span>CapEx</span><span>設備投資</span></div>
+        <div class="kv"><span>Operating cash flow</span><span>本業で稼いだ現金</span></div>
+        <div class="kv"><span>YoY / QoQ</span><span>前年同期比／前四半期比</span></div>
+        <div class="kv"><span>Backlog / RPO</span><span>受注残</span></div>
+      </div>
+    </details>
+  </section>
+
   <!-- ===== 履歴 ===== -->
   <section id="tab-hist" class="tab">
     <div class="card">
@@ -317,6 +490,7 @@ a{color:var(--accent)}
   <button data-tab="chart" class="on"><span class="ic">📈</span>チャート</button>
   <button data-tab="analysis"><span class="ic">🔍</span>分析</button>
   <button data-tab="check"><span class="ic">✅</span>確認シート</button>
+  <button data-tab="earn"><span class="ic">📊</span>決算</button>
   <button data-tab="hist"><span class="ic">📝</span>履歴</button>
   <button data-tab="set"><span class="ic">⚙️</span>設定</button>
 </nav>
@@ -1111,6 +1285,7 @@ $('#tabs').addEventListener('click', e => {
   $$('.tab').forEach(t => t.classList.toggle('on', t.id === 'tab-' + b.dataset.tab));
   if(b.dataset.tab === 'set') renderSettings();
   if(b.dataset.tab === 'hist') renderHist();
+  if(b.dataset.tab === 'earn'){ const el = $('[data-ek="sym"]'); if(!el.value && S.symbol) el.value = S.symbol; updateEarn(); }
   if(b.dataset.tab === 'analysis' && cmpChart) setTimeout(() => cmpChart.timeScale().fitContent(), 50);
   window.scrollTo(0,0);
 });
@@ -1119,11 +1294,180 @@ $('#tab-check').addEventListener('change', updateSheet);
 $('#saveSheet').addEventListener('click', saveSheet);
 $('#clearSheet').addEventListener('click', () => { if(confirm('確認シートの入力をクリアしますか？')){ writeSheet({}); updateSheet(); } });
 
+/* =========================================================
+   決算チェック
+   ========================================================= */
+const EK = () => $$('#tab-earn [data-ek]');
+let ekHold = '', ekEditId = null;
+function readEk(){ const o = {hold: ekHold}; EK().forEach(el => { o[el.dataset.ek] = el.type === 'checkbox' ? el.checked : el.value; }); return o; }
+function writeEk(o){
+  EK().forEach(el => { const v = o[el.dataset.ek]; if(el.type === 'checkbox') el.checked = !!v; else el.value = v ?? ''; });
+  ekHold = o.hold || ''; $$('#ekHoldSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === ekHold));
+}
+const num = v => { const x = parseFloat(v); return isFinite(x) ? x : null; };
+const JCLS = {'○':'g', '△':'y', '×':'r'};
+const down1 = j => j === '○' ? '△' : '×';
+const up1 = j => j === '×' ? '△' : '○';
+
+function judgeEarnings(o){
+  const R = [];
+  // STEP1
+  { const rA = num(o.revA), rE = num(o.revE), eA = num(o.epsA), eE = num(o.epsE);
+    const rs = (rA!=null && rE) ? (rA/rE-1)*100 : null, es = (eA!=null && eE) ? (eA-eE)/Math.abs(eE)*100 : null;
+    let j = null, t = '';
+    if(rs != null || es != null){
+      const beats = [rs, es].filter(x => x != null).map(x => x >= 0);
+      j = beats.every(Boolean) ? '○' : beats.some(Boolean) ? '△' : '×';
+      if(rs != null && es == null || rs == null && es != null) j = j === '○' ? '△' : j; // 片方だけでは○にしない
+      t = [rs!=null ? `売上 ${rs>=0?'予想超え':'予想未達'}（${pct(rs)}）` : null, es!=null ? `EPS ${es>=0?'予想超え':'予想未達'}（${pct(es)}）` : null].filter(Boolean).join('／');
+      if(rs != null && es != null && rs >= 0 && es < 0) t += '　⚠ 売上は良くてもEPSが下振れ。見出しだけで判断しない';
+    }
+    R.push({j, t, name:'予想を超えたか'}); }
+  // STEP2
+  { const lo = num(o.gLo), hi = num(o.gHi), gE = num(o.gE);
+    let j = null, t = '';
+    if(lo != null && gE){
+      const mid = hi != null ? (lo+hi)/2 : lo, d = (mid/gE-1)*100;
+      j = d >= 0.5 ? '○' : d >= -0.5 ? '△' : '×';
+      t = `ガイダンス中央値 ${fmt(mid,1)}億ドル vs 予想 ${fmt(gE,1)}億ドル（${pct(d)}）`;
+    }
+    if(o.fy){ if(j == null) j = o.fy === 'up' ? '○' : o.fy === 'down' ? '×' : '△';
+      else if(o.fy === 'down') j = down1(j); else if(o.fy === 'up' && j === '△') j = '○';
+      t += (t?'／':'') + '通期：' + ({up:'上方修正', flat:'据え置き', down:'下方修正', na:'なし'}[o.fy]); }
+    if(o.gWhy === 'demand'){ if(j) j = down1(j); t += '／理由が需要減は重い'; }
+    if(o.gWhy === 'temp' || o.gWhy === 'cons') t += '／理由は' + (o.gWhy==='temp'?'一時的な要因':'控えめな出し方') + '（意味が変わる）';
+    if(o.gWhy === 'invest') t += '／理由は先行投資（STEP4で回収を確認）';
+    R.push({j, t, name:'次の見通し'}); }
+  // STEP3
+  { const mN = num(o.mNow), mP = num(o.mPrev), rG = num(o.revG), cG = num(o.costG);
+    let j = null, t = '';
+    if(mN != null && mP != null){
+      const d = mN - mP; j = d >= 0 ? '○' : d >= -2 ? '△' : '×';
+      t = `営業利益率 ${fmt(mP,1)}% → ${fmt(mN,1)}%（${d>=0?'+':''}${d.toFixed(1)}pt）。100ドル売って${fmt(mN,0)}ドル残る`;
+    }
+    if(rG != null && cG != null){
+      t += (t?'／':'') + (cG > rG ? `⚠ 費用の伸び（${pct(cG)}）が売上（${pct(rG)}）より速い` : `費用の伸び（${pct(cG)}）は売上（${pct(rG)}）以下`);
+      if(j == null) j = cG > rG ? '△' : '○';
+    }
+    if(o.costType === 'once' && j === '×'){ j = '△'; t += '／増えた費用は一度きり（来期は消える）'; }
+    if(o.costType === 'cont' && j && j !== '○') t += '／増えた費用はこれからも続く';
+    R.push({j, t, name:'成長の中身'}); }
+  // STEP4
+  { const ocf = num(o.ocf), cx = num(o.capex), cxP = num(o.capexPrev), fP = num(o.fcfPrev);
+    let j = null, t = '';
+    if(ocf != null && cx != null){
+      const fcf = ocf - cx; t = `FCF ${fmt(fcf,1)}億ドル（営業CFの${fmt(cx/ocf*100,0)}%を設備投資へ）`;
+      if(fP != null && fP !== 0){ const ch = (fcf/Math.abs(fP)-1)*100; t += `／前年同期 ${fmt(fP,1)}億ドル比 ${pct(ch)}`; j = fcf >= fP ? '○' : ch > -50 ? '△' : '×'; }
+      else j = fcf > 0 ? '△' : '×';
+      if(cxP) t += `／設備投資は前年比 ${pct((cx/cxP-1)*100)}`;
+    }
+    if(o.payback === 'yes'){ if(j) j = up1(j); else j = '○'; t += (t?'／':'') + '投資が売上に返ってきている'; }
+    if(o.payback === 'notyet'){ t += (t?'／':'') + '投資の見返りはまだ見えない'; }
+    R.push({j, t, name:'現金'}); }
+  // STEP5
+  { let j = null, t = [o.s5use, o.s5ind, o.s5co].filter(Boolean).join(' → ');
+    if(o.s5side === 'recv'){ j = '○'; t = '他社の投資を売上にする側' + (t ? '／' + t : ''); }
+    else if(t) j = '○';
+    R.push({j, t, name:'お金の行き先'}); }
+  return R;
+}
+
+function earnReaction(o){
+  const sym = (o.sym||'').trim().toUpperCase(); if(!sym || !o.date) return '';
+  let bars = (S.symbol === sym && S.daily.length) ? S.daily : (cacheRead(sym)?.bars || null);
+  if(!bars) return `発表後の値動き：チャートで${esc(sym)}を表示すると、保存済みデータから自動で計算します（APIは使いません）`;
+  const i = bars.findIndex(b => b.time >= o.date);
+  if(i < 0) return '発表後の値動き：まだデータがありません（翌営業日以降に表示）';
+  let a, b;
+  if(o.timing === 'before'){ a = bars[i-1]; b = bars[i]; } else { a = bars[i].time === o.date ? bars[i] : bars[i-1]; b = bars[bars.indexOf(a)+1]; }
+  if(!a || !b) return '発表後の値動き：翌営業日の終値が出たら表示します';
+  const r = (b.close/a.close-1)*100;
+  const after = bars.slice(bars.indexOf(b)), last = bars[bars.length-1];
+  return `発表後の値動き：${a.time.slice(5).replace('-','/')} 終値 $${fmt(a.close)} → ${b.time.slice(5).replace('-','/')} 終値 $${fmt(b.close)}　<b style="color:${r>=0?'var(--up)':'var(--down)'}">${pct(r)}</b>` +
+    (after.length > 1 ? `　その後 現在まで ${pct((last.close/b.close-1)*100)}` : '');
+}
+
+function updateEarn(){
+  const o = readEk(), R = judgeEarnings(o);
+  R.forEach((r,i) => {
+    const el = $('#ekJ'+(i+1)); el.textContent = r.j || '—'; el.className = 'pill ' + (JCLS[r.j] || 'n');
+    const c = $('#ekC'+(i+1)); if(c) c.innerHTML = r.t ? '→ ' + esc(r.t) : '';
+  });
+  $('#ekSummary').innerHTML = R.map((r,i) => `<li><span class="mk" style="color:var(--${r.j==='○'?'up':r.j==='×'?'down':'warn'})">${r.j||'—'}</span><span><b>STEP${i+1}</b> ${r.name}<br><span class="muted">${esc(r.t||'未入力')}</span></span></li>`).join('');
+  const js = R.map(r => r.j), n = js.filter(Boolean).length;
+  const ok = js.filter(x => x==='○').length, ng = js.filter(x => x==='×').length;
+  const mid = js.slice(1,4);
+  const v = $('#ekVerdict');
+  if(n < 3){ v.className = 'verdict wait'; v.innerHTML = '数字を入力すると判定します'; }
+  else if(mid.every(x => x === '×')){ v.className = 'verdict stop'; v.innerHTML = `STEP2〜4が揃って弱い<br><span style="font-size:13px;font-weight:600">${js[0]==='○'||js[0]==='△'?'見出しが「予想超え」でも、中身は逆の結論になりうる':'中身が弱い決算'}</span>`; }
+  else if(ok === n && n >= 4){ v.className = 'verdict ok'; v.innerHTML = `5ステップがそろって良好（○${ok}）<br><span style="font-size:13px;font-weight:600">市場が納得しやすい内容</span>`; }
+  else { v.className = ng >= 2 ? 'verdict stop' : 'verdict wait';
+    v.innerHTML = `○${ok}　△${js.filter(x=>x==='△').length}　×${ng}<br><span style="font-size:13px;font-weight:600">${js[1]==='×'?'いちばん重い「次の見通し」が弱い':ng?'欠けているステップがある。株価は素直に動きにくい':'おおむね良好。△の中身を確認'}</span>`; }
+  const done = ['c1','c2','c3','c4','c5','c6','c7','c8','c9','c10'].filter(k => o[k]).length;
+  $('#ekDone').textContent = `チェック項目 ${done} / 10`;
+  // 決算前の判断
+  const holdN = ['h_long','h_cash','h_reason'].filter(k=>o[k]).length, exitN = ['x_short','x_priced','x_calm'].filter(k=>o[k]).length;
+  $('#ekHoldHint').textContent = !ekHold ? 'どちらかを選んで、決めた理由をメモに残しましょう。' :
+    ekHold === 'hold' && exitN ? `⚠ 「またいで持つ」を選びましたが、外す条件に${exitN}つ当てはまっています。` :
+    ekHold === 'hold' && holdN < 3 ? `持つ条件 ${holdN}/3。すべて当てはまるか確認してください。` :
+    ekHold === 'exit' ? '決算前に外すと決めました。決算後は中身を確認してから再検討。' : ekHold === 'hold' ? '持つ条件がそろっています。' : '';
+  // 警告
+  const w = [];
+  if(o.memo2 === '買い増す' && (js[1] === '×' || js[2] === '×')) w.push('⚠ 下げの理由がSTEP2・3にあるなら一時的な下げではありません。「下がったから買い増す」になっていませんか。');
+  if(o.memo2 === '買い増す' || o.memo2 === '新しく買う候補にする') w.push('発表直後の値動きでは判断せず、しばらく置いて落ち着いた方向を確認してから。');
+  $('#ekWarn').style.display = w.length ? 'block' : 'none'; $('#ekWarn').innerHTML = w.join('<br>');
+  $('#ekReaction').innerHTML = earnReaction(o);
+  LS.set('earnDraft', {...o, _edit: ekEditId});
+  return {o, R};
+}
+
+function renderEarnList(){
+  const h = LS.get('earnings', []), box = $('#ekList');
+  if(!h.length){ box.innerHTML = '<div class="empty">まだ記録がありません</div>'; return; }
+  box.innerHTML = h.map(r => `<details class="hist"><summary><span><b>${esc(r.o.sym||'—')}</b> <span class="muted">${esc(r.o.period||'')} ${esc((r.o.date||'').replace(/-/g,'/'))}</span><br>
+      ${r.js.map((j,i)=>`<span class="pill ${JCLS[j]||'n'}" style="margin-right:2px">${i+1}${j||'—'}</span>`).join('')}</span></summary>
+    <div style="margin-top:8px;font-size:14px">
+      ${r.R.map((x,i)=>`<div class="kv"><span>STEP${i+1} ${x.name}</span><span style="text-align:right">${x.j||'—'}</span></div><div class="muted">${esc(x.t||'')}</div>`).join('')}
+      <div class="kv"><span>受け止め</span><span style="text-align:right">${esc(r.o.memo1||'—')}</span></div>
+      <div class="kv"><span>次の行動</span><span>${esc(r.o.memo2||'—')}</span></div>
+      <div class="kv"><span>正直な気持ち</span><span style="text-align:right">${esc(r.o.memo3||'—')}</span></div>
+      <div class="row" style="margin-top:8px"><button class="btn small" data-eedit="${r.id}" style="flex:1">開いて編集</button><button class="btn danger small" data-edel="${r.id}">削除</button></div>
+    </div></details>`).join('');
+}
+$('#ekList').addEventListener('click', e => {
+  const ed = e.target.dataset.eedit, del = e.target.dataset.edel;
+  if(ed){ const r = LS.get('earnings', []).find(x => x.id === +ed); if(r){ writeEk(r.o); ekEditId = r.id; updateEarn(); $('#ekSave').textContent = '記録を上書き保存'; window.scrollTo(0,0); } }
+  if(del && confirm('この決算記録を削除しますか？')){ LS.set('earnings', LS.get('earnings', []).filter(x => x.id !== +del)); renderEarnList(); }
+});
+$('#ekSave').addEventListener('click', () => {
+  const {o, R} = updateEarn();
+  if(!o.sym){ alert('銘柄を入力してください'); return; }
+  o.sym = o.sym.trim().toUpperCase();
+  const h = LS.get('earnings', []);
+  const rec = {id: ekEditId || Date.now(), saved: new Date().toISOString(), o, R, js: R.map(r => r.j)};
+  const i = h.findIndex(x => x.id === rec.id);
+  if(i >= 0) h[i] = rec; else h.unshift(rec);
+  if(!LS.set('earnings', h)){ alert('保存できませんでした'); return; }
+  ekEditId = rec.id; $('#ekSave').textContent = '記録を上書き保存';
+  renderEarnList(); alert('保存しました');
+});
+$('#ekNew').addEventListener('click', () => {
+  if(!confirm('入力をクリアして新しい決算チェックを始めますか？（保存済みの記録は残ります）')) return;
+  ekEditId = null; writeEk({sym: S.symbol || ''}); $('#ekSave').textContent = '決算記録を保存'; updateEarn();
+});
+$('#ekHoldSeg').addEventListener('click', e => {
+  const v = e.target.dataset.v; if(!v) return;
+  ekHold = ekHold === v ? '' : v; $$('#ekHoldSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === ekHold)); updateEarn();
+});
+$('#tab-earn').addEventListener('input', updateEarn);
+$('#tab-earn').addEventListener('change', updateEarn);
+
 (function init(){
   if(!LWC_OK){ setStatus('チャート部品を読み込めませんでした。通信状況を確認して再読み込みしてください。', true); }
   initCharts();
   writeSheet(LS.get('sheetDraft', {}));
   updateSheet(); renderHist(); renderSettings();
+  { const d = LS.get('earnDraft', null); if(d){ ekEditId = d._edit || null; writeEk(d); if(ekEditId) $('#ekSave').textContent = '記録を上書き保存'; } updateEarn(); renderEarnList(); }
   if(S.symbol){ $('#symInput').value = S.symbol; }
   const hasKey = S.provider === 'demo' || (S.apiKeys[S.provider]||'').trim();
   if(!hasKey){
