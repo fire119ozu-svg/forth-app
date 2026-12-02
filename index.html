@@ -1,0 +1,1137 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="株チャート分析">
+<meta name="theme-color" content="#0f1419">
+<title>株チャート分析</title>
+<script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+:root{
+  --bg:#0f1419; --panel:#171d26; --panel2:#1e2632; --line:#2a3442;
+  --text:#e6edf3; --sub:#9aa7b4; --accent:#4aa3ff;
+  --up:#26a69a; --down:#ef5350; --warn:#f5a623; --ma50:#f5a623; --ma200:#b388ff;
+  --safe-b:env(safe-area-inset-bottom,0px); --safe-t:env(safe-area-inset-top,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN",sans-serif;
+  font-size:16px;line-height:1.5;-webkit-text-size-adjust:100%}
+body{padding-bottom:calc(76px + var(--safe-b))}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{font-size:16px} /* iOSのズーム防止 */
+header{position:relative;z-index:20;background:rgba(15,20,25,.96);
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  padding:calc(8px + var(--safe-t)) 12px 8px;border-bottom:1px solid var(--line)}
+.row{display:flex;gap:8px;align-items:center}
+.sym{flex:1;min-width:0;height:44px;border-radius:10px;border:1px solid var(--line);
+  background:var(--panel);padding:0 12px;text-transform:uppercase;letter-spacing:.05em}
+.btn{height:44px;min-width:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);
+  background:var(--panel2);font-weight:600;cursor:pointer}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.danger{background:#3a1f22;border-color:#6b2b30;color:#ffb3b3}
+.btn.small{height:36px;padding:0 12px;font-size:14px}
+.btn:active{opacity:.7}
+.seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px}
+.seg button{flex:1;height:36px;border:0;border-radius:8px;background:transparent;color:var(--sub);font-weight:600;font-size:15px}
+.seg button.on{background:var(--panel2);color:var(--text);box-shadow:0 0 0 1px var(--line)}
+.env{margin-top:8px;border-radius:10px;padding:8px 12px;font-weight:700;display:flex;
+  justify-content:space-between;align-items:center;gap:8px;font-size:15px}
+.env.up{background:rgba(38,166,154,.16);color:#7fe0d6;border:1px solid rgba(38,166,154,.45)}
+.env.down{background:rgba(239,83,80,.14);color:#ff9e9c;border:1px solid rgba(239,83,80,.45)}
+.env.range{background:rgba(245,166,35,.14);color:#ffd08a;border:1px solid rgba(245,166,35,.45)}
+.env.none{background:var(--panel);color:var(--sub);border:1px solid var(--line);font-weight:500}
+.env small{font-weight:500;opacity:.85;font-size:12px;text-align:right}
+.range-note{margin-top:6px;font-size:13px;background:rgba(245,166,35,.1);border-left:3px solid var(--warn);
+  padding:6px 10px;border-radius:6px;color:#ffd08a}
+main{padding:10px 12px}
+.tab{display:none}.tab.on{display:block}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
+.card h2{font-size:17px;margin:0 0 8px;display:flex;align-items:center;gap:6px}
+.card h3{font-size:15px;margin:12px 0 6px;color:var(--sub)}
+.muted{color:var(--sub);font-size:13px}
+.chartbox{position:relative;width:100%;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#131722}
+#mainChart{height:380px}
+#macdChart{height:140px;margin-top:6px}
+#cmpChart{height:260px}
+.overlay{position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none;z-index:2}
+.band{position:absolute;left:0;border-top:1px dashed;border-bottom:1px dashed;display:none}
+.band.sup{background:rgba(74,163,255,.16);border-color:rgba(74,163,255,.7)}
+.band.res{background:rgba(239,83,80,.14);border-color:rgba(239,83,80,.7)}
+.band.mid{background:rgba(180,180,180,.13);border-color:rgba(200,200,200,.6)}
+.band.hl{box-shadow:inset 0 0 0 2px rgba(245,166,35,.85)}
+.band span{position:absolute;left:4px;top:50%;transform:translateY(-50%);font-size:10px;
+  color:#fff;background:rgba(0,0,0,.45);padding:0 4px;border-radius:4px;white-space:nowrap}
+.legend{position:absolute;left:6px;top:4px;z-index:3;font-size:11px;color:var(--sub);pointer-events:none;line-height:1.4}
+.legend b{color:var(--text);font-weight:600}
+.keys{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--sub);margin:6px 2px 0}
+.keys i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:4px;border-radius:2px}
+.keys i.box{height:10px;width:12px}
+.status{font-size:12px;color:var(--sub);margin:6px 2px}
+.status.err{color:#ff9e9c}
+.pill{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.pill.g{background:rgba(38,166,154,.2);color:#7fe0d6}
+.pill.r{background:rgba(239,83,80,.2);color:#ff9e9c}
+.pill.y{background:rgba(245,166,35,.2);color:#ffd08a}
+.pill.b{background:rgba(74,163,255,.2);color:#9fcbff}
+.pill.n{background:var(--panel2);color:var(--sub)}
+.list{list-style:none;margin:0;padding:0}
+.list li{padding:10px 0;border-top:1px solid var(--line)}
+.list li:first-child{border-top:0}
+.kv{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:15px}
+.kv:first-of-type{border-top:0}
+.kv span:first-child{color:var(--sub)}
+.big{font-size:20px;font-weight:800}
+.meter{display:flex;gap:4px;margin:8px 0}
+.meter i{flex:1;height:10px;border-radius:3px;background:var(--panel2)}
+.meter i.on{background:var(--down)}
+.signs li{display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-top:1px solid var(--line);font-size:14px}
+.signs li:first-child{border-top:0}
+.signs .mk{width:22px;flex:none;text-align:center;font-weight:800}
+.chk{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line);cursor:pointer}
+.chk:first-of-type{border-top:0}
+.chk input{width:26px;height:26px;flex:none;margin:0;accent-color:var(--accent)}
+.chk .t{flex:1}
+.chk .hint{display:block;font-size:12px;color:var(--sub);margin-top:2px}
+.chk.stop input{accent-color:var(--down)}
+.field{margin:10px 0}
+.field label{display:block;font-size:13px;color:var(--sub);margin-bottom:4px}
+.field input,.field select,.field textarea{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);
+  background:var(--panel2);padding:8px 12px}
+.field textarea{min-height:72px;resize:vertical}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.verdict{border-radius:12px;padding:14px;text-align:center;font-weight:800;font-size:18px;margin:8px 0}
+.verdict.stop{background:#4a1c20;color:#ffc2c0;border:2px solid var(--down)}
+.verdict.ok{background:rgba(38,166,154,.18);color:#9ff0e6;border:2px solid var(--up)}
+.verdict.wait{background:rgba(245,166,35,.14);color:#ffd08a;border:2px solid var(--warn)}
+.calc{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center;margin-top:6px}
+.calc div{background:var(--panel2);border-radius:10px;padding:8px 4px}
+.calc b{display:block;font-size:18px}
+.calc small{color:var(--sub);font-size:11px}
+details.hist{border-top:1px solid var(--line);padding:10px 0}
+details.hist:first-of-type{border-top:0}
+details.hist summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:8px;align-items:center}
+details.hist summary::-webkit-details-marker{display:none}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;background:rgba(15,20,25,.97);
+  border-top:1px solid var(--line);padding-bottom:var(--safe-b);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+nav.tabs button{flex:1;height:58px;border:0;background:transparent;color:var(--sub);font-size:11px;font-weight:600;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+nav.tabs button .ic{font-size:20px;line-height:1}
+nav.tabs button.on{color:var(--accent)}
+.disclaimer{font-size:12px;color:var(--sub);text-align:center;padding:12px 8px 4px;border-top:1px solid var(--line);margin-top:8px}
+.empty{color:var(--sub);text-align:center;padding:28px 8px;font-size:14px}
+a{color:var(--accent)}
+.loading{opacity:.55;pointer-events:none}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="row">
+    <input id="symInput" class="sym" type="text" placeholder="銘柄コード（例: AAPL）" autocapitalize="characters"
+      autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" inputmode="latin">
+    <button id="loadBtn" class="btn primary">表示</button>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <div class="seg" style="flex:1" id="tfSeg">
+      <button data-tf="D" class="on">日足</button>
+      <button data-tf="W">週足</button>
+    </div>
+    <button id="refreshBtn" class="btn small" title="最新データを取り直す">再取得</button>
+  </div>
+  <div id="envBox" class="env none">銘柄コードを入力して「表示」を押してください</div>
+  <div id="rangeNote" class="range-note" style="display:none">
+    レンジ相場です：<b>MACDのクロスは単独で判断しない</b>／<b>水平線（価格帯）を優先</b>してください
+  </div>
+</header>
+
+<main>
+  <!-- ===== チャート ===== -->
+  <section id="tab-chart" class="tab on">
+    <div class="chartbox" id="mainWrap">
+      <div id="mainChart"></div>
+      <div class="overlay" id="bandOverlay"></div>
+      <div class="legend" id="legend"></div>
+    </div>
+    <div class="keys" id="keys"></div>
+    <div class="chartbox"><div id="macdChart"></div><div class="legend">MACD（12,26,9）</div></div>
+    <div class="status" id="status"></div>
+    <div id="chartSummary"></div>
+  </section>
+
+  <!-- ===== 分析 ===== -->
+  <section id="tab-analysis" class="tab">
+    <div id="anaBands"></div>
+    <div id="anaWicks"></div>
+    <div id="anaTrend"></div>
+    <div class="card">
+      <h2>④ 指数（SPY）より強いか</h2>
+      <div class="seg" id="cmpSeg" style="margin-bottom:8px">
+        <button data-d="63">3ヶ月</button>
+        <button data-d="126" class="on">6ヶ月</button>
+        <button data-d="252">1年</button>
+      </div>
+      <div class="chartbox"><div id="cmpChart"></div><div class="legend" id="cmpLegend"></div></div>
+      <div id="cmpBody" style="margin-top:8px"></div>
+    </div>
+  </section>
+
+  <!-- ===== 確認シート ===== -->
+  <section id="tab-check" class="tab">
+    <div class="card">
+      <h2>エントリー前の確認シート</h2>
+      <div class="muted" id="sheetSym">銘柄：—</div>
+    </div>
+
+    <div class="card">
+      <h2>⛔ 見送り条件</h2>
+      <div class="muted">1つでも当てはまれば、新規エントリーは見送ります。</div>
+      <label class="chk stop"><input type="checkbox" data-k="s_fake"><span class="t">最近この銘柄・この形でダマシが多い</span></label>
+      <label class="chk stop"><input type="checkbox" data-k="s_afterloss"><span class="t">損切りした直後である</span></label>
+      <label class="chk stop"><input type="checkbox" data-k="s_unreal"><span class="t">他の含み損で判断がぶれている</span></label>
+    </div>
+
+    <div class="card">
+      <h2>1. 環境</h2>
+      <label class="chk"><input type="checkbox" data-k="e_hl"><span class="t">高値・安値の並びがエントリー方向と合っている<span class="hint" id="h_hl"></span></span></label>
+      <label class="chk"><input type="checkbox" data-k="e_ma"><span class="t">移動平均線の向きが揃っている<span class="hint" id="h_ma"></span></span></label>
+      <label class="chk"><input type="checkbox" data-k="e_htf"><span class="t">上位足（週足）の方向が揃っている<span class="hint" id="h_htf"></span></span></label>
+      <label class="chk"><input type="checkbox" data-k="e_ind"><span class="t">この相場環境で、使う指標が機能する<span class="hint" id="h_ind"></span></span></label>
+    </div>
+
+    <div class="card">
+      <h2>2. 出口</h2>
+      <label class="chk"><input type="checkbox" data-k="x_ready"><span class="t">エントリー条件が揃っている<span class="hint">価格帯での反応・下ヒゲ・出来高など、決めた条件がすべて出ている</span></span></label>
+      <div class="field"><label>エントリー予定価格（$）</label><input type="number" inputmode="decimal" step="0.01" data-k="p_entry"></div>
+      <div class="grid2">
+        <div class="field"><label>損切り価格（$）</label><input type="number" inputmode="decimal" step="0.01" data-k="p_stop"></div>
+        <div class="field"><label>利確目標（$）</label><input type="number" inputmode="decimal" step="0.01" data-k="p_target"></div>
+      </div>
+      <div class="calc">
+        <div><small>損切りまで</small><b id="c_stop">—</b></div>
+        <div><small>利確まで</small><b id="c_tgt">—</b></div>
+        <div><small>損益比</small><b id="c_rr">—</b></div>
+      </div>
+      <div class="muted" id="c_hint" style="margin-top:6px"></div>
+    </div>
+
+    <div class="card">
+      <h2>3. 感情</h2>
+      <label class="chk"><input type="checkbox" data-k="m_reason"><span class="t">入りたい理由を「探して」いない</span></label>
+      <label class="chk"><input type="checkbox" data-k="m_oneword"><span class="t">エントリー理由を一言で説明できる</span></label>
+      <div class="field"><label>理由を一言で</label><input type="text" data-k="t_reason" placeholder="例：200日線と重なる支持帯で下ヒゲ、翌日も安値を割らず"></div>
+      <label class="chk"><input type="checkbox" data-k="m_revenge"><span class="t">「取り返したい」気持ちは強くない</span></label>
+    </div>
+
+    <div class="card">
+      <h2>判定</h2>
+      <div id="sheetVerdict" class="verdict wait">—</div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn primary" style="flex:1" id="saveSheet">履歴に保存</button>
+        <button class="btn" id="clearSheet">クリア</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 履歴 ===== -->
+  <section id="tab-hist" class="tab">
+    <div class="card">
+      <h2>トレード履歴と振り返り</h2>
+      <div class="muted">確認シートから保存した記録です。トレード後に振り返り5項目を記入してください。</div>
+    </div>
+    <div class="card" id="histList"></div>
+  </section>
+
+  <!-- ===== 設定 ===== -->
+  <section id="tab-set" class="tab">
+    <div class="card">
+      <h2>株価データの取得先（API）</h2>
+      <div class="field">
+        <label>データの取得先</label>
+        <select id="provSel">
+          <option value="twelvedata">Twelve Data（おすすめ・無料 800回/日）</option>
+          <option value="polygon">Polygon.io / Massive（無料 5回/分）</option>
+          <option value="demo">デモデータ（APIキー不要・架空の値動き）</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>APIキー（この端末にだけ保存されます）</label>
+        <input id="keyInput" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="APIキーを貼り付け">
+      </div>
+      <div class="row">
+        <button class="btn primary" id="saveKey" style="flex:1">保存</button>
+        <button class="btn" id="toggleKey">表示</button>
+      </div>
+      <div class="muted" id="keyMsg" style="margin-top:6px"></div>
+      <h3>APIの比較</h3>
+      <ul class="list muted">
+        <li><b style="color:var(--text)">Twelve Data</b>：ブラウザから直接呼べる（CORS対応）。無料プランは1日800回・1分8回。米国株の日足が数年分取れます。<br>
+          <a href="https://twelvedata.com/pricing" target="_blank" rel="noopener">twelvedata.com</a> で無料登録 → ダッシュボードの「API Keys」。</li>
+        <li><b style="color:var(--text)">Polygon.io（現 Massive）</b>：CORS対応。無料プランは1分5回・日足は約2年分（前日までのデータ）。<br>
+          <a href="https://polygon.io/" target="_blank" rel="noopener">polygon.io</a> で無料登録 → 「API Keys」。</li>
+        <li><b style="color:var(--text)">参考：使いにくいもの</b>：Alpha Vantageは無料が1日25回で長期データが有料、Yahoo Financeは非公式でCORS非対応のため、このアプリでは使っていません。</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>キャッシュ（API回数の節約）</h2>
+      <div class="muted">
+        一度取った株価はこの端末に保存し、<b>新しい日足が出るまで再取得しません</b>。
+        米国市場の取引終了（日本時間 早朝）後に取ったデータは、次の取引終了まで使い回します。
+        取引時間中のデータは、下の時間が過ぎるまで使い回します。SPYも全銘柄で共有します。
+      </div>
+      <div class="field">
+        <label>取引時間中に再取得するまでの間隔</label>
+        <select id="ttlSel">
+          <option value="30">30分</option>
+          <option value="60">1時間</option>
+          <option value="180">3時間</option>
+          <option value="720">12時間</option>
+          <option value="100000">取引終了後のデータのみ取る（取引時間中は取らない）</option>
+        </select>
+      </div>
+      <div class="kv"><span>本日のAPI呼び出し回数</span><b id="apiCount">0回</b></div>
+      <div class="kv"><span>保存中の銘柄</span><span id="cacheList" style="text-align:right;font-size:13px">—</span></div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn danger" id="clearCache" style="flex:1">キャッシュを削除</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>このアプリについて</h2>
+      <div class="muted">
+        チャート：TradingView Lightweight Charts。<br>
+        データ・設定・履歴はすべてこの端末のブラウザ（localStorage）に保存され、外部には送信されません（株価APIへの問い合わせを除く）。<br>
+        Safariの共有ボタン →「ホーム画面に追加」でアプリのように使えます。
+      </div>
+    </div>
+  </section>
+
+  <div class="disclaimer">売買を推奨するものではありません。最終判断はご自身で。</div>
+</main>
+
+<nav class="tabs" id="tabs">
+  <button data-tab="chart" class="on"><span class="ic">📈</span>チャート</button>
+  <button data-tab="analysis"><span class="ic">🔍</span>分析</button>
+  <button data-tab="check"><span class="ic">✅</span>確認シート</button>
+  <button data-tab="hist"><span class="ic">📝</span>履歴</button>
+  <button data-tab="set"><span class="ic">⚙️</span>設定</button>
+</nav>
+
+<script>
+'use strict';
+/* =========================================================
+   保存（localStorage）
+   ========================================================= */
+const LS = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch(e){ return false; } },
+  del(k){ try{ localStorage.removeItem(k); }catch(e){} }
+};
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = (v, d=2) => (v == null || !isFinite(v)) ? '—' : Number(v).toLocaleString('ja-JP',{minimumFractionDigits:d,maximumFractionDigits:d});
+const pct = (v, d=1) => (v == null || !isFinite(v)) ? '—' : (v>0?'+':'') + v.toFixed(d) + '%';
+
+const S = {
+  provider: LS.get('provider', 'twelvedata'),
+  apiKeys: LS.get('apiKeys', {}),
+  ttlMin: LS.get('ttlMin', 60),
+  symbol: LS.get('lastSymbol', ''),
+  tf: 'D', daily: [], weekly: [], spy: [], A: null, cmpDays: 126, meta: {}
+};
+
+/* =========================================================
+   データ取得 + キャッシュ
+   方針：
+   ・取得したデータは localStorage に保存（銘柄・取得先ごと）
+   ・米国市場の取引終了後に取ったデータ → 次の取引終了まで再取得しない
+   ・取引時間中に取ったデータ → 設定した間隔が過ぎるまで再取得しない
+   ・同じ問い合わせが同時に走らないよう、実行中のPromiseも共有
+   ========================================================= */
+const CACHE_PREFIX = 'px:';
+const CACHE_MAX = 12; // 保存する銘柄数の上限（古いものから削除）
+const inflight = new Map();
+
+// 直近の「米国市場の取引終了＋30分」時刻（UTC）。祝日は考慮しない（その場合は1回多く取るだけ）
+function nyOffsetHours(d){ // 夏時間判定（3月第2日曜〜11月第1日曜）
+  const y = d.getUTCFullYear();
+  const mar = new Date(Date.UTC(y,2,1)); const dstStart = new Date(Date.UTC(y,2, 1 + ((7 - mar.getUTCDay()) % 7) + 7, 7));
+  const nov = new Date(Date.UTC(y,10,1)); const dstEnd = new Date(Date.UTC(y,10, 1 + ((7 - nov.getUTCDay()) % 7), 6));
+  return (d >= dstStart && d < dstEnd) ? 4 : 5;
+}
+function lastCloseTime(now = new Date()){
+  for(let i=0;i<10;i++){
+    const day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - i));
+    const wd = day.getUTCDay();
+    if(wd === 0 || wd === 6) continue;
+    const off = nyOffsetHours(day);
+    const close = new Date(day.getTime() + (16 + off) * 3600e3 + 30 * 60e3); // 16:30 NY
+    if(close <= now) return close;
+  }
+  return new Date(0);
+}
+function isFresh(entry){
+  if(!entry) return false;
+  const now = new Date();
+  const fetched = new Date(entry.fetchedAt);
+  // 最後の取引終了より前に取得 → 確定した新しい日足があるので再取得
+  if(fetched < lastCloseTime(now)) return false;
+  // 取引終了後に取得済みで、いまは取引時間外 → 新しいデータは出ないので使い回す
+  if(!isMarketOpen(now)) return true;
+  // 取引時間中 → 設定した間隔が過ぎるまで使い回す
+  return (now - fetched) < S.ttlMin * 60e3;
+}
+function isMarketOpen(now = new Date()){
+  const wd = now.getUTCDay(); if(wd === 0 || wd === 6) return false;
+  const off = nyOffsetHours(now);
+  const ny = new Date(now.getTime() - off*3600e3);
+  const m = ny.getUTCHours()*60 + ny.getUTCMinutes();
+  return m >= 9*60+30 && m < 16*60+30;
+}
+function cacheKey(sym){ return CACHE_PREFIX + S.provider + ':' + sym; }
+function cacheRead(sym){
+  const e = LS.get(cacheKey(sym), null);
+  if(!e || !Array.isArray(e.rows)) return null;
+  e.bars = e.rows.map(r => ({time:r[0], open:r[1], high:r[2], low:r[3], close:r[4], volume:r[5]}));
+  return e;
+}
+function cacheWrite(sym, bars){
+  const rows = bars.map(b => [b.time, +b.open.toFixed(4), +b.high.toFixed(4), +b.low.toFixed(4), +b.close.toFixed(4), Math.round(b.volume)]);
+  const entry = {fetchedAt: new Date().toISOString(), rows};
+  let idx = LS.get('pxIndex', []).filter(k => k !== cacheKey(sym));
+  idx.push(cacheKey(sym));
+  while(idx.length > CACHE_MAX){ LS.del(idx.shift()); }
+  // 容量オーバー時は古いものから削除して再試行
+  while(!LS.set(cacheKey(sym), entry) && idx.length > 1){ LS.del(idx.shift()); }
+  LS.set('pxIndex', idx);
+  return entry.fetchedAt;
+}
+function countApiCall(){
+  const today = new Date().toISOString().slice(0,10);
+  const c = LS.get('apiCount', {day:today, n:0});
+  if(c.day !== today){ c.day = today; c.n = 0; }
+  c.n++; LS.set('apiCount', c); renderCacheInfo();
+}
+
+async function getDaily(sym, force=false){
+  if(S.provider === 'demo') return {bars: demoBars(sym), source:'デモ', fetchedAt:new Date().toISOString()};
+  const cached = cacheRead(sym);
+  if(!force && cached && isFresh(cached)) return {bars: cached.bars, source:'キャッシュ', fetchedAt: cached.fetchedAt};
+  const key = cacheKey(sym);
+  if(inflight.has(key)) return inflight.get(key);
+  const p = (async () => {
+    try{
+      const bars = await fetchRemote(sym);
+      const at = cacheWrite(sym, bars);
+      return {bars, source:'API', fetchedAt: at};
+    }catch(err){
+      // 取得に失敗しても、古いキャッシュがあればそれを表示
+      if(cached) return {bars: cached.bars, source:'キャッシュ（取得失敗のため古いデータ）', fetchedAt: cached.fetchedAt, warn: err.message};
+      throw err;
+    }finally{ inflight.delete(key); }
+  })();
+  inflight.set(key, p);
+  return p;
+}
+
+async function fetchRemote(sym){
+  const key = (S.apiKeys[S.provider] || '').trim();
+  if(!key) throw new Error('APIキーが未設定です。「設定」タブで入力してください。');
+  let res, j;
+  if(S.provider === 'twelvedata'){
+    const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(sym)}&interval=1day&outputsize=650&order=ASC&apikey=${encodeURIComponent(key)}`;
+    countApiCall();
+    try{ res = await fetch(url); }catch(e){ throw new Error('通信に失敗しました。電波状況を確認してください。'); }
+    j = await res.json().catch(() => ({}));
+    if(j.status === 'error' || !Array.isArray(j.values)){
+      const code = j.code;
+      if(code === 401 || code === 403) throw new Error('APIキーが正しくないか、この銘柄は無料プランで使えません。');
+      if(code === 429) throw new Error('APIの回数制限に達しました。1分ほど待つか、明日再度お試しください。');
+      if(code === 400 || code === 404) throw new Error(`銘柄「${sym}」が見つかりません。`);
+      throw new Error('データを取得できませんでした：' + (j.message || res.status));
+    }
+    return clean(j.values.map(v => ({time: v.datetime.slice(0,10), open:+v.open, high:+v.high, low:+v.low, close:+v.close, volume:+(v.volume||0)})));
+  }
+  if(S.provider === 'polygon'){
+    const to = new Date(); const from = new Date(Date.now() - 730*864e5);
+    const d = x => x.toISOString().slice(0,10);
+    const url = `https://api.polygon.io/v2/aggs/ticker/${encodeURIComponent(sym)}/range/1/day/${d(from)}/${d(to)}?adjusted=true&sort=asc&limit=5000&apiKey=${encodeURIComponent(key)}`;
+    countApiCall();
+    try{ res = await fetch(url); }catch(e){ throw new Error('通信に失敗しました。電波状況を確認してください。'); }
+    if(res.status === 429) throw new Error('APIの回数制限（1分5回）に達しました。1分ほど待ってください。');
+    if(res.status === 401 || res.status === 403) throw new Error('APIキーが正しくありません。');
+    j = await res.json().catch(() => ({}));
+    if(!Array.isArray(j.results) || !j.results.length) throw new Error(`銘柄「${sym}」のデータが見つかりません。`);
+    return clean(j.results.map(r => {
+      const t = new Date(r.t + 12*3600e3).toISOString().slice(0,10);
+      return {time:t, open:r.o, high:r.h, low:r.l, close:r.c, volume:r.v||0};
+    }));
+  }
+  throw new Error('取得先が不明です');
+}
+function clean(bars){
+  const m = new Map();
+  bars.forEach(b => { if(isFinite(b.open)&&isFinite(b.high)&&isFinite(b.low)&&isFinite(b.close)&&b.high>0) m.set(b.time, b); });
+  return [...m.values()].sort((a,b) => a.time < b.time ? -1 : 1);
+}
+
+// デモ用：銘柄コードから決まる架空の値動き
+function demoBars(sym){
+  let seed = 0; for(const c of sym) seed = (seed*31 + c.charCodeAt(0)) >>> 0;
+  const rnd = () => { seed = (seed*1664525 + 1013904223) >>> 0; return seed/4294967296; };
+  const gauss = () => Math.sqrt(-2*Math.log(rnd()+1e-9))*Math.cos(2*Math.PI*rnd());
+  const bars = []; let p = 50 + rnd()*250; const drift = (rnd()-0.4)*0.0012;
+  const days = []; const d = new Date(); d.setUTCHours(0,0,0,0);
+  while(days.length < 650){ const wd = d.getUTCDay(); if(wd!==0&&wd!==6) days.unshift(d.toISOString().slice(0,10)); d.setUTCDate(d.getUTCDate()-1); }
+  let regime = 0;
+  days.forEach((t,i) => {
+    if(i % 90 === 0) regime = (rnd()-0.5)*0.004;
+    const o = p * (1 + gauss()*0.004);
+    const c = o * (1 + drift + regime + gauss()*0.016);
+    const hi = Math.max(o,c) * (1 + Math.abs(gauss())*0.007);
+    const lo = Math.min(o,c) * (1 - Math.abs(gauss())*(rnd()<0.08?0.03:0.007));
+    bars.push({time:t, open:o, high:hi, low:lo, close:c, volume: Math.round((2e6 + rnd()*3e6)*(1+Math.abs(c-o)/o*30))});
+    p = c;
+  });
+  return bars;
+}
+
+function toWeekly(daily){
+  const out = []; let cur = null, wk = null;
+  daily.forEach(b => {
+    const dt = new Date(b.time + 'T00:00:00Z');
+    const mon = new Date(dt.getTime() - ((dt.getUTCDay()+6)%7)*864e5).toISOString().slice(0,10);
+    if(mon !== wk){ if(cur) out.push(cur); wk = mon; cur = {time:b.time, open:b.open, high:b.high, low:b.low, close:b.close, volume:b.volume}; }
+    else { cur.high = Math.max(cur.high,b.high); cur.low = Math.min(cur.low,b.low); cur.close = b.close; cur.volume += b.volume; }
+  });
+  if(cur) out.push(cur);
+  return out;
+}
+
+/* =========================================================
+   指標
+   ========================================================= */
+function sma(v, n){ const o = Array(v.length).fill(null); let s = 0;
+  for(let i=0;i<v.length;i++){ s += v[i]; if(i>=n) s -= v[i-n]; if(i>=n-1) o[i] = s/n; } return o; }
+function ema(v, n){ const o = Array(v.length).fill(null); const k = 2/(n+1); let prev=null, sum=0, cnt=0;
+  for(let i=0;i<v.length;i++){ const x = v[i]; if(x == null) continue;
+    if(prev == null){ sum += x; cnt++; if(cnt === n){ prev = sum/n; o[i] = prev; } }
+    else { prev = x*k + prev*(1-k); o[i] = prev; } } return o; }
+function macd(closes){
+  const e12 = ema(closes,12), e26 = ema(closes,26);
+  const m = closes.map((_,i) => (e12[i]!=null && e26[i]!=null) ? e12[i]-e26[i] : null);
+  const s = ema(m, 9);
+  const h = m.map((x,i) => (x!=null && s[i]!=null) ? x - s[i] : null);
+  return {m, s, h};
+}
+function pivots(bars, L, R){
+  const hs = [], ls = [];
+  for(let i=L;i<bars.length-R;i++){
+    let isH = true, isL = true;
+    for(let j=i-L;j<=i+R;j++){ if(j===i) continue;
+      if(bars[j].high > bars[i].high || (j<i && bars[j].high === bars[i].high)) isH = false;
+      if(bars[j].low < bars[i].low || (j<i && bars[j].low === bars[i].low)) isL = false; }
+    if(isH) hs.push({i, price:bars[i].high, time:bars[i].time});
+    if(isL) ls.push({i, price:bars[i].low, time:bars[i].time});
+  }
+  return {hs, ls};
+}
+function slopeLabel(arr, lb, thr){
+  const n = arr.length-1; if(arr[n]==null || arr[n-lb]==null) return {dir:'不明', v:null};
+  const v = (arr[n]/arr[n-lb]-1)*100;
+  return {dir: v > thr ? '上向き' : v < -thr ? '下向き' : '横向き', v};
+}
+
+/* =========================================================
+   分析本体
+   ========================================================= */
+function analyze(){
+  const d = S.daily, w = S.weekly;
+  const C = d.map(b => b.close);
+  const last = d.length-1, close = C[last];
+  const ma50 = sma(C,50), ma200 = sma(C,200);
+  const M = macd(C);
+  const A = {close, ma50, ma200, macd:M};
+
+  /* ---- ① 価格帯 ---- */
+  const w78 = w.slice(-78);
+  const atr = w78.slice(-14).reduce((s,b) => s + (b.high-b.low), 0) / Math.min(14, w78.length) / close;
+  const tol = Math.min(0.04, Math.max(0.015, atr*0.5));
+  const pv = pivots(w78, 2, 2);
+  const pts = [...pv.hs.map(p => ({...p, t:'H'})), ...pv.ls.map(p => ({...p, t:'L'}))].sort((a,b) => a.price-b.price);
+  const clusters = [];
+  pts.forEach(p => {
+    const c = clusters[clusters.length-1];
+    if(c && p.price <= c.base*(1+tol)) c.pts.push(p);
+    else clusters.push({base:p.price, pts:[p]});
+  });
+  let bands = clusters.map(c => {
+    let bottom = Math.min(...c.pts.map(p=>p.price)), top = Math.max(...c.pts.map(p=>p.price));
+    const mid = (top+bottom)/2;
+    if((top-bottom)/mid < 0.01){ bottom = mid*0.995; top = mid*1.005; }
+    return {bottom, top, mid:(top+bottom)/2, touches:c.pts.length,
+      highs:c.pts.filter(p=>p.t==='H').length, lows:c.pts.filter(p=>p.t==='L').length,
+      lastTime: c.pts.map(p=>p.time).sort().pop()};
+  });
+  // 2回以上反応した帯を優先。現在値の近く（±12%）なら1回の帯も候補にする
+  const near = b => Math.abs(b.mid/close-1) <= 0.12;
+  let cand = bands.filter(b => b.touches >= 2 || near(b));
+  if(cand.length < 3) cand = bands;
+  const score = b => Math.abs(b.mid/close-1) / (b.touches >= 2 ? 1 + b.touches*0.25 : 1);
+  bands = cand.sort((a,b) => score(a) - score(b)).slice(0,6).sort((a,b) => b.mid-a.mid);
+
+  const m50 = ma50[last], m200 = ma200[last];
+  const recent = d.slice(-375);
+  const avgVol = recent.reduce((s,b)=>s+b.volume,0)/recent.length;
+  bands.forEach(b => {
+    b.kind = close > b.top ? 'sup' : close < b.bottom ? 'res' : 'mid';
+    b.label = b.kind === 'sup' ? '支持帯（下値）' : b.kind === 'res' ? '抵抗帯（上値）' : '現在値がこの帯の中';
+    b.dist = (b.mid/close-1)*100;
+    b.maOver = [];
+    const lo = b.bottom*0.985, hi = b.top*1.015;
+    if(m50 != null && m50 >= lo && m50 <= hi) b.maOver.push('50日線');
+    if(m200 != null && m200 >= lo && m200 <= hi) b.maOver.push('200日線');
+    const touch = recent.filter(x => x.low <= b.top && x.high >= b.bottom);
+    b.touchDays = touch.length;
+    b.volRatio = touch.length ? touch.reduce((s,x)=>s+x.volume,0)/touch.length/avgVol : null;
+    const recentTouch = d.slice(-10).filter(x => x.low <= b.top && x.high >= b.bottom);
+    const avg50 = d.slice(-60,-10).reduce((s,x)=>s+x.volume,0)/50;
+    b.recentVolRatio = recentTouch.length ? recentTouch.reduce((s,x)=>s+x.volume,0)/recentTouch.length/avg50 : null;
+  });
+  A.bands = bands; A.tol = tol;
+
+  /* ---- ② 下ヒゲ ---- */
+  const wicks = [];
+  const start = Math.max(1, d.length-150);
+  for(let i=start;i<d.length;i++){
+    const b = d[i], range = b.high-b.low; if(range <= 0) continue;
+    const body = Math.abs(b.close-b.open), lower = Math.min(b.open,b.close)-b.low, upper = b.high-Math.max(b.open,b.close);
+    if(!(lower >= body*2 && lower >= range*0.5 && upper <= lower*0.6)) continue;
+    const band = bands.find(x => b.low <= x.top && b.low >= x.bottom*0.97 && b.high >= x.bottom);
+    if(!band) continue;
+    const closedAbove = b.close >= band.bottom;
+    const after = d.slice(i+1);
+    const brokeIdx = after.findIndex(x => x.close < b.low);
+    let status, cls;
+    if(!closedAbove){ status = '帯の下で引けた（弱い）'; cls = 'r'; }
+    else if(brokeIdx >= 0){ status = `支えきれなかった（${after[brokeIdx].time.slice(5).replace('-','/')}に安値割れ）`; cls = 'r'; }
+    else if(after.length === 0){ status = '翌日以降の確認待ち'; cls = 'y'; }
+    else { status = `買いが続いている（${after.length}日間 安値を割らず）`; cls = 'g'; }
+    wicks.push({time:b.time, low:b.low, close:b.close, band, closedAbove, status, cls, wickPct: lower/range*100});
+  }
+  A.wicks = wicks;
+
+  /* ---- ③ 流れ ---- */
+  const dd = d.slice(-260), off = d.length - dd.length;
+  const dp = pivots(dd, 5, 5);
+  const h2 = dp.hs.slice(-2), l2 = dp.ls.slice(-2);
+  const hh = h2.length === 2 ? h2[1].price > h2[0].price : null;
+  const hl = l2.length === 2 ? l2[1].price > l2[0].price : null;
+  let structure = 'mixed', structLabel;
+  if(hh && hl){ structure = 'up'; structLabel = '高値・安値とも切り上げ'; }
+  else if(hh === false && hl === false){ structure = 'down'; structLabel = '高値・安値とも切り下げ'; }
+  else if(hh && hl === false) structLabel = '高値切り上げ・安値切り下げ（値幅拡大）';
+  else if(hh === false && hl) structLabel = '高値切り下げ・安値切り上げ（もみ合い）';
+  else structLabel = '判定に必要な山・谷が不足';
+  const s50 = slopeLabel(ma50, 10, 1.0), s200 = slopeLabel(ma200, 20, 0.5);
+  const crossDown50 = m50 != null && d.slice(-6,-1).some((b,k) => { const i = d.length-6+k; return ma50[i] != null && b.close >= ma50[i]; }) && close < m50;
+  const hN = M.h[last], hP = M.h[last-1], mN = M.m[last], sN = M.s[last];
+  const signs = [
+    {on: hl === false, t:'安値の切り下げ', d: l2.length===2 ? `直近の谷 $${fmt(l2[0].price)} → $${fmt(l2[1].price)}` : ''},
+    {on: hh === false, t:'高値の切り下げ', d: h2.length===2 ? `直近の山 $${fmt(h2[0].price)} → $${fmt(h2[1].price)}` : ''},
+    {on: s50.dir === '下向き', t:'50日線が下向き', d:`50日線は${s50.dir}（10日で${pct(s50.v)}）`},
+    {on: m50 != null && close < m50, t: crossDown50 ? '50日線を直近で下抜けた' : '終値が50日線より下', d:`終値 $${fmt(close)} / 50日線 $${fmt(m50)}`},
+    {on: m200 != null && close < m200, t:'終値が200日線より下', d:`200日線 $${fmt(m200)}（${s200.dir}）`},
+    {on: mN != null && mN < sN, t:'MACDがシグナルより下（勢い低下）', d: hN != null ? `ヒストグラム ${hN > (hP??hN) ? '縮小中（下げの勢いは弱まりつつある）' : hN < 0 ? '拡大中' : ''}` : ''},
+    {on: mN != null && mN < 0, t:'MACDがゼロより下', d: mN != null ? `MACD ${fmt(mN)}` : ''}
+  ];
+  const nSign = signs.filter(s => s.on).length;
+  let trendVerdict, trendCls;
+  if(nSign <= 2){ trendVerdict = '調整の可能性（崩れのサインは少ない）'; trendCls = 'g'; }
+  else if(nSign <= 4){ trendVerdict = '注意：崩れのサインが出始めている'; trendCls = 'y'; }
+  else { trendVerdict = '崩れのサインが重なっている（トレンド転換に注意）'; trendCls = 'r'; }
+  A.trend = {structure, structLabel, hh, hl, s50, s200, signs, nSign, trendVerdict, trendCls, macdMomentum: hN == null ? '不明' : (hN > 0 ? (hN >= hP ? '上昇の勢いが強まっている' : '上昇の勢いが弱まっている') : (hN <= hP ? '下落の勢いが強まっている' : '下落の勢いが弱まっている'))};
+
+  /* ---- 相場環境 ---- */
+  const up = [structure==='up', s50.dir==='上向き', m200!=null && close>m200, m50!=null && m200!=null && m50>m200].filter(Boolean).length;
+  const dn = [structure==='down', s50.dir==='下向き', m200!=null && close<m200, m50!=null && m200!=null && m50<m200].filter(Boolean).length;
+  A.env = up >= 3 ? 'up' : dn >= 3 ? 'down' : 'range';
+  A.envLabel = {up:'上昇トレンド', down:'下降トレンド', range:'レンジ相場'}[A.env];
+  A.envScore = {up, dn};
+
+  // 上位足（週足）の方向
+  const WC = w.map(b=>b.close), w26 = sma(WC,26), wl = w.length-1;
+  const ws = slopeLabel(w26, 4, 1.0);
+  A.weekly = (WC[wl] > w26[wl] && ws.dir === '上向き') ? '上昇' : (WC[wl] < w26[wl] && ws.dir === '下向き') ? '下降' : '横ばい';
+  return A;
+}
+
+/* =========================================================
+   チャート
+   ========================================================= */
+let mainChart, candle, ma1S, ma2S, volS, macdChart, macdS, sigS, histS, cmpChart, cmpA, cmpB;
+let priceLines = [];
+const LWC_OK = typeof LightweightCharts !== 'undefined';
+const baseOpts = () => ({
+  autoSize: true,
+  layout:{background:{type:'solid', color:'#131722'}, textColor:'#c4ccd6', fontSize:11},
+  grid:{vertLines:{color:'#1c232e'}, horzLines:{color:'#1c232e'}},
+  rightPriceScale:{borderColor:'#2a3442', minimumWidth:66},
+  timeScale:{borderColor:'#2a3442', rightOffset:4},
+  crosshair:{mode:0},
+  handleScroll:{vertTouchDrag:false},
+  localization:{locale:'ja-JP', dateFormat:'yyyy/MM/dd'}
+});
+function initCharts(){
+  if(!LWC_OK) return;
+  mainChart = LightweightCharts.createChart($('#mainChart'), baseOpts());
+  candle = mainChart.addCandlestickSeries({upColor:'#26a69a', downColor:'#ef5350', borderVisible:false, wickUpColor:'#26a69a', wickDownColor:'#ef5350'});
+  candle.priceScale().applyOptions({scaleMargins:{top:0.06, bottom:0.24}});
+  ma1S = mainChart.addLineSeries({color:'#f5a623', lineWidth:2, priceLineVisible:false, lastValueVisible:false, crosshairMarkerVisible:false});
+  ma2S = mainChart.addLineSeries({color:'#b388ff', lineWidth:2, priceLineVisible:false, lastValueVisible:false, crosshairMarkerVisible:false});
+  volS = mainChart.addHistogramSeries({priceScaleId:'vol', priceFormat:{type:'volume'}, priceLineVisible:false, lastValueVisible:false});
+  mainChart.priceScale('vol').applyOptions({scaleMargins:{top:0.8, bottom:0}});
+
+  macdChart = LightweightCharts.createChart($('#macdChart'), {...baseOpts(), timeScale:{visible:false, rightOffset:4}});
+  histS = macdChart.addHistogramSeries({priceLineVisible:false, lastValueVisible:false});
+  macdS = macdChart.addLineSeries({color:'#4aa3ff', lineWidth:2, priceLineVisible:false, lastValueVisible:false});
+  sigS = macdChart.addLineSeries({color:'#f5a623', lineWidth:1, priceLineVisible:false, lastValueVisible:false});
+
+  let sync = false;
+  const link = (a,b) => a.timeScale().subscribeVisibleLogicalRangeChange(r => { if(!r || sync) return; sync = true; b.timeScale().setVisibleLogicalRange(r); sync = false; });
+  link(mainChart, macdChart); link(macdChart, mainChart);
+
+  mainChart.subscribeCrosshairMove(p => {
+    const bar = p && p.time ? p.seriesData.get(candle) : null;
+    showLegend(bar ? {...bar, time:p.time} : null);
+  });
+
+  cmpChart = LightweightCharts.createChart($('#cmpChart'), {...baseOpts(), handleScroll:false, handleScale:false});
+  cmpA = cmpChart.addLineSeries({color:'#4aa3ff', lineWidth:2, priceLineVisible:false});
+  cmpB = cmpChart.addLineSeries({color:'#9aa7b4', lineWidth:2, priceLineVisible:false});
+  requestAnimationFrame(bandLoop);
+}
+function showLegend(bar){
+  const bars = S.tf === 'D' ? S.daily : S.weekly;
+  if(!bars.length){ $('#legend').innerHTML = ''; return; }
+  if(!bar) bar = bars[bars.length-1];
+  const t = typeof bar.time === 'string' ? bar.time : '';
+  const chg = (bar.close/bar.open-1)*100;
+  $('#legend').innerHTML = `<b>${esc(S.symbol)}</b> ${t.replace(/-/g,'/')}　始<b>${fmt(bar.open)}</b> 高<b>${fmt(bar.high)}</b> 安<b>${fmt(bar.low)}</b> 終<b>${fmt(bar.close)}</b> <span style="color:${chg>=0?'#26a69a':'#ef5350'}">${pct(chg,2)}</span>`;
+}
+
+function renderChart(){
+  if(!LWC_OK || !S.daily.length) return;
+  const isD = S.tf === 'D';
+  const bars = isD ? S.daily : S.weekly;
+  const C = bars.map(b=>b.close);
+  const n1 = isD ? 50 : 10, n2 = isD ? 200 : 40;
+  const m1 = sma(C,n1), m2 = sma(C,n2);
+  candle.setData(bars);
+  ma1S.setData(bars.map((b,i) => m1[i]==null ? {time:b.time} : {time:b.time, value:m1[i]}));
+  ma2S.setData(bars.map((b,i) => m2[i]==null ? {time:b.time} : {time:b.time, value:m2[i]}));
+  volS.setData(bars.map(b => ({time:b.time, value:b.volume, color: b.close>=b.open ? 'rgba(38,166,154,.45)' : 'rgba(239,83,80,.45)'})));
+  const M = macd(C);
+  histS.setData(bars.map((b,i) => M.h[i]==null ? {time:b.time} : {time:b.time, value:M.h[i], color: M.h[i]>=0 ? (M.h[i]>=(M.h[i-1]??0)?'#26a69a':'#80cbc4') : (M.h[i]<=(M.h[i-1]??0)?'#ef5350':'#f19a98')}));
+  macdS.setData(bars.map((b,i) => M.m[i]==null ? {time:b.time} : {time:b.time, value:M.m[i]}));
+  sigS.setData(bars.map((b,i) => M.s[i]==null ? {time:b.time} : {time:b.time, value:M.s[i]}));
+
+  // 価格帯ライン（ラベル）
+  priceLines.forEach(pl => candle.removePriceLine(pl)); priceLines = [];
+  const A = S.A;
+  A.bands.forEach(b => {
+    priceLines.push(candle.createPriceLine({price:b.mid, color: b.maOver.length ? '#f5a623' : (b.kind==='sup' ? '#4aa3ff' : b.kind==='res' ? '#ef5350' : '#bbbbbb'),
+      lineWidth:1, lineStyle:2, axisLabelVisible:false, title:`${b.touches}回${b.maOver.length?'★':''}`}));
+  });
+  // 下ヒゲマーク（日足のみ）
+  candle.setMarkers(isD ? A.wicks.map(w => ({time:w.time, position:'belowBar', shape:'arrowUp',
+    color: w.cls==='g' ? '#26a69a' : w.cls==='r' ? '#ef5350' : '#f5a623', text: w.cls==='g' ? '下ヒゲ○' : w.cls==='r' ? '下ヒゲ×' : '下ヒゲ?'})) : []);
+
+  buildBandDivs();
+  const vis = isD ? 130 : 80;
+  mainChart.timeScale().setVisibleLogicalRange({from: Math.max(0, bars.length - vis), to: bars.length + 3});
+  showLegend(null);
+  $('#keys').innerHTML =
+    `<span><i style="background:#f5a623"></i>${isD?'50日線':'10週線（≒50日）'}</span>`+
+    `<span><i style="background:#b388ff"></i>${isD?'200日線':'40週線（≒200日）'}</span>`+
+    `<span><i class="box" style="background:rgba(74,163,255,.35)"></i>支持帯</span>`+
+    `<span><i class="box" style="background:rgba(239,83,80,.35)"></i>抵抗帯</span>`+
+    `<span><i class="box" style="box-shadow:inset 0 0 0 2px #f5a623"></i>移動平均線と重なる帯★</span>`+
+    (isD ? `<span>▲ 帯での下ヒゲ（○続伸 ×失敗 ?確認待ち）</span>` : '');
+}
+
+// 価格帯（半透明の帯）をチャートの上に重ねて描く
+let bandDivs = [];
+function buildBandDivs(){
+  const ov = $('#bandOverlay'); ov.innerHTML = ''; bandDivs = [];
+  (S.A?.bands || []).forEach((b, i) => {
+    const el = document.createElement('div');
+    el.className = 'band ' + b.kind + (b.maOver.length ? ' hl' : '');
+    el.innerHTML = `<span style="left:${4 + (i%3)*86}px">${b.kind==='sup'?'支持':b.kind==='res'?'抵抗':'帯'} ${b.touches}回${b.maOver.length?' ★'+b.maOver.join('・'):''}</span>`;
+    ov.appendChild(el); bandDivs.push({el, b, last:''});
+  });
+}
+function bandLoop(){
+  if(mainChart && $('#tab-chart').classList.contains('on') && bandDivs.length){
+    const w = mainChart.timeScale().width();
+    bandDivs.forEach(o => {
+      const y1 = candle.priceToCoordinate(o.b.top), y2 = candle.priceToCoordinate(o.b.bottom);
+      let key = 'none';
+      if(y1 != null && y2 != null){
+        const top = Math.min(y1,y2), h = Math.max(2, Math.abs(y2-y1));
+        key = `${w}|${top.toFixed(1)}|${h.toFixed(1)}`;
+        if(key !== o.last){ Object.assign(o.el.style, {display:'block', width:w+'px', top:top+'px', height:h+'px'}); }
+      } else if(o.last !== 'none') o.el.style.display = 'none';
+      o.last = key;
+    });
+  }
+  requestAnimationFrame(bandLoop);
+}
+
+/* =========================================================
+   画面描画：環境・分析
+   ========================================================= */
+function renderEnv(){
+  const A = S.A, box = $('#envBox');
+  if(!A){ return; }
+  box.className = 'env ' + A.env;
+  box.innerHTML = `<span>${esc(S.symbol)}　相場環境：${A.envLabel}</span><small>週足：${A.weekly}<br>$${fmt(A.close)}</small>`;
+  $('#rangeNote').style.display = A.env === 'range' ? 'block' : 'none';
+}
+
+function bandHtml(b){
+  const vol = b.volRatio == null ? '—' : `${b.volRatio.toFixed(2)}倍 ${b.volRatio>=1.2?'<span class="pill g">増加</span>':b.volRatio<=0.8?'<span class="pill n">少なめ</span>':'<span class="pill n">平均並み</span>'}`;
+  const rvol = b.recentVolRatio == null ? '' : `<div class="kv"><span>直近10日の帯タッチ時の出来高</span><span>${b.recentVolRatio.toFixed(2)}倍 ${b.recentVolRatio>=1.2?'<span class="pill g">増加</span>':''}</span></div>`;
+  return `<li>
+    <div class="row" style="justify-content:space-between">
+      <span class="pill ${b.kind==='sup'?'b':b.kind==='res'?'r':'n'}">${b.label}</span>
+      <span class="muted">現在値から ${pct(b.dist)}</span>
+    </div>
+    <div class="big" style="margin:4px 0">$${fmt(b.bottom)} 〜 $${fmt(b.top)}</div>
+    <div class="kv"><span>反応した回数（週足）</span><b>${b.touches}回 <span class="muted">（山${b.highs}・谷${b.lows}）</span></b></div>
+    <div class="kv"><span>移動平均線の重なり</span><span>${b.maOver.length ? '<span class="pill y">★ '+b.maOver.join('・')+'が近い</span>' : '<span class="muted">なし</span>'}</span></div>
+    <div class="kv"><span>帯付近の出来高（平均比）</span><span>${vol}</span></div>${rvol}
+  </li>`;
+}
+function renderAnalysis(){
+  const A = S.A; if(!A) return;
+  $('#anaBands').innerHTML = `<div class="card"><h2>① どこで止まりやすいか（価格帯）</h2>
+    <div class="muted">週足 約1年半の山と谷を検出し、${(A.tol*100).toFixed(1)}%以内の近い価格をまとめています。★は50日線・200日線が帯の近くにあるもの（より意識されやすい）。</div>
+    <ul class="list" style="margin-top:6px">${A.bands.map(bandHtml).join('') || '<li class="muted">価格帯が見つかりませんでした</li>'}</ul></div>`;
+
+  const ws = A.wicks.slice().reverse();
+  $('#anaWicks').innerHTML = `<div class="card"><h2>② 止まったか（帯での下ヒゲ）</h2>
+    <div class="muted">直近約150日で、価格帯に届いた日に長い下ヒゲ（実体の2倍以上）が出た日。安値割れは「終値」で判定しています。</div>
+    <ul class="list" style="margin-top:6px">${ws.length ? ws.map(w => `<li>
+      <div class="row" style="justify-content:space-between"><b>${w.time.replace(/-/g,'/')}</b><span class="pill ${w.cls}">${w.cls==='g'?'買いが続いている':w.cls==='r'?'支えきれなかった':'確認待ち'}</span></div>
+      <div class="muted">帯 $${fmt(w.band.bottom)}〜$${fmt(w.band.top)}　下ヒゲ安値 $${fmt(w.low)}　終値 $${fmt(w.close)}</div>
+      <div style="font-size:14px">終値は帯の${w.closedAbove?'上に戻った ✓':'下のまま ✗'}　／　${esc(w.status)}</div></li>`).join('')
+      : '<li class="muted">該当する下ヒゲはありません</li>'}</ul></div>`;
+
+  const T = A.trend;
+  $('#anaTrend').innerHTML = `<div class="card"><h2>③ 流れが変わったか</h2>
+    <div class="verdict ${T.trendCls==='g'?'ok':T.trendCls==='r'?'stop':'wait'}" style="font-size:16px">${T.trendVerdict}<br><span style="font-size:13px;font-weight:600">崩れのサイン ${T.nSign} / ${T.signs.length} 個が重なっている</span></div>
+    <div class="meter">${T.signs.map((s,i)=>`<i class="${i<T.nSign?'on':''}"></i>`).join('')}</div>
+    <div class="kv"><span>高値・安値の並び</span><b>${T.structLabel}</b></div>
+    <div class="kv"><span>50日線の向き</span><b>${T.s50.dir} <span class="muted">${pct(T.s50.v)}</span></b></div>
+    <div class="kv"><span>200日線の向き</span><b>${T.s200.dir} <span class="muted">${pct(T.s200.v)}</span></b></div>
+    <div class="kv"><span>MACDの勢い</span><b style="font-size:14px">${T.macdMomentum}</b></div>
+    <h3>崩れのサイン</h3>
+    <ul class="list signs">${T.signs.map(s => `<li><span class="mk" style="color:${s.on?'var(--down)':'var(--up)'}">${s.on?'●':'○'}</span><span>${s.t}<br><span class="muted">${esc(s.d)}</span></span></li>`).join('')}</ul></div>`;
+
+  renderCompare();
+}
+
+function renderSummary(){
+  const A = S.A; if(!A) return;
+  const near = A.bands.slice().sort((a,b)=>Math.abs(a.dist)-Math.abs(b.dist))[0];
+  const lw = A.wicks[A.wicks.length-1];
+  $('#chartSummary').innerHTML = `<div class="card"><h2>要点</h2>
+    <div class="kv"><span>相場環境</span><b>${A.envLabel}</b></div>
+    <div class="kv"><span>一番近い価格帯</span><span>${near ? `$${fmt(near.bottom)}〜$${fmt(near.top)}（${near.touches}回${near.maOver.length?'★':''}）` : '—'}</span></div>
+    <div class="kv"><span>直近の下ヒゲ判定</span><span>${lw ? `${lw.time.slice(5).replace('-','/')} <span class="pill ${lw.cls}">${lw.cls==='g'?'買いが続いている':lw.cls==='r'?'支えきれなかった':'確認待ち'}</span>` : '—'}</span></div>
+    <div class="kv"><span>流れ</span><span><span class="pill ${A.trend.trendCls}">崩れサイン ${A.trend.nSign}/${A.trend.signs.length}</span></span></div>
+    <div class="muted" style="margin-top:6px">詳しくは「分析」タブへ</div></div>`;
+}
+
+/* ---- ④ SPY比較 ---- */
+function maxDrawdownInfo(series){ // series: [{time, v}]
+  let peakI = 0, best = {dd:0, peakI:0, troughI:0};
+  series.forEach((p,i) => { if(p.v > series[peakI].v) peakI = i; const dd = p.v/series[peakI].v - 1; if(dd < best.dd) best = {dd, peakI, troughI:i}; });
+  if(best.dd > -0.03) return {dd:best.dd, none:true};
+  const peak = series[best.peakI].v;
+  let recI = -1; for(let i=best.troughI+1;i<series.length;i++){ if(series[i].v > peak){ recI = i; break; } }
+  return {dd:best.dd, peakTime:series[best.peakI].time, troughTime:series[best.troughI].time, peak, recI, recTime: recI>=0 ? series[recI].time : null};
+}
+function renderCompare(){
+  if(!S.spy.length || !S.daily.length){ $('#cmpBody').innerHTML = '<div class="muted">SPYのデータがありません</div>'; return; }
+  const spyMap = new Map(S.spy.map(b => [b.time, b]));
+  const both = S.daily.filter(b => spyMap.has(b.time)).slice(-S.cmpDays);
+  if(both.length < 10) return;
+  const a0 = both[0].close, b0 = spyMap.get(both[0].time).close;
+  const sa = both.map(b => ({time:b.time, v:b.close})), sb = both.map(b => ({time:b.time, v:spyMap.get(b.time).close}));
+  if(LWC_OK){
+    cmpA.setData(sa.map(p => ({time:p.time, value:p.v/a0*100})));
+    cmpB.setData(sb.map(p => ({time:p.time, value:p.v/b0*100})));
+    cmpChart.timeScale().fitContent();
+  }
+  $('#cmpLegend').innerHTML = `<b style="color:#4aa3ff">━ ${esc(S.symbol)}</b>　<b style="color:#9aa7b4">━ SPY</b>　（出発点=100）`;
+  const ra = (sa.at(-1).v/a0-1)*100, rb = (sb.at(-1).v/b0-1)*100;
+  // 直近高値からの下落率（期間内の最高値）
+  const hiA = Math.max(...both.map(b=>b.high)), hiB = Math.max(...both.map(b=>spyMap.get(b.time).high));
+  const ddA = (sa.at(-1).v/hiA-1)*100, ddB = (sb.at(-1).v/hiB-1)*100;
+  const mA = maxDrawdownInfo(sa), mB = maxDrawdownInfo(sb);
+  let lead;
+  if(mA.none && mB.none) lead = '期間中にどちらも大きな下落（3%超）がありません';
+  else if(mA.none) lead = `${esc(S.symbol)}は大きく下げていません（SPYより強い）`;
+  else if(mB.none) lead = `SPYは大きく下げていません（${esc(S.symbol)}が弱い）`;
+  else if(mA.recTime && mB.recTime) lead = mA.recTime < mB.recTime ? `<span class="pill g">${esc(S.symbol)}が先に回復</span> ${mA.recTime.replace(/-/g,'/')}（SPYは${mB.recTime.replace(/-/g,'/')}）`
+    : mA.recTime > mB.recTime ? `<span class="pill r">SPYが先に回復</span> ${mB.recTime.replace(/-/g,'/')}（${esc(S.symbol)}は${mA.recTime.replace(/-/g,'/')}）` : '同じ日に回復';
+  else if(mA.recTime) lead = `<span class="pill g">${esc(S.symbol)}だけが以前の高値を超えた</span>（${mA.recTime.replace(/-/g,'/')}）`;
+  else if(mB.recTime) lead = `<span class="pill r">SPYだけが以前の高値を超えた</span>（${mB.recTime.replace(/-/g,'/')}）`;
+  else lead = 'どちらもまだ以前の高値を超えていません';
+  const stronger = ra - rb;
+  $('#cmpBody').innerHTML = `
+    <div class="verdict ${stronger>=0?'ok':'stop'}" style="font-size:16px">${stronger>=0?'指数より強い':'指数より弱い'}（差 ${pct(stronger)}）</div>
+    <div class="kv"><span></span><span style="display:flex;gap:16px"><b style="color:#4aa3ff;width:72px;text-align:right">${esc(S.symbol)}</b><b style="color:#9aa7b4;width:72px;text-align:right">SPY</b></span></div>
+    <div class="kv"><span>期間の騰落率</span><span style="display:flex;gap:16px"><b style="width:72px;text-align:right">${pct(ra)}</b><b style="width:72px;text-align:right">${pct(rb)}</b></span></div>
+    <div class="kv"><span>期間高値からの下落率</span><span style="display:flex;gap:16px"><b style="width:72px;text-align:right">${pct(ddA)}</b><b style="width:72px;text-align:right">${pct(ddB)}</b></span></div>
+    <div class="kv"><span>期間中の最大下落</span><span style="display:flex;gap:16px"><b style="width:72px;text-align:right">${pct(mA.dd*100)}</b><b style="width:72px;text-align:right">${pct(mB.dd*100)}</b></span></div>
+    <h3>以前の高値を先に超えたのは？</h3>
+    <div style="font-size:14px">${lead}</div>
+    <div class="muted" style="margin-top:4px">期間中で最も大きかった下落の「下落前の高値」を終値で超えた日を比較しています。</div>`;
+}
+
+/* =========================================================
+   読み込み
+   ========================================================= */
+function setStatus(msg, err){ const el = $('#status'); el.textContent = msg; el.className = 'status' + (err?' err':''); }
+function srcText(r){ const t = new Date(r.fetchedAt); return `${r.source}（${t.toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}取得）`; }
+
+async function load(force=false){
+  const sym = $('#symInput').value.trim().toUpperCase().replace(/[^A-Z0-9.\-]/g,'');
+  if(!sym){ setStatus('銘柄コードを入力してください', true); return; }
+  $('#symInput').value = sym; $('#symInput').blur();
+  document.body.classList.add('loading');
+  setStatus('データを読み込み中…');
+  try{
+    const r1 = await getDaily(sym, force);
+    // SPYは全銘柄で共有キャッシュ（強制再取得時のみ取り直す）
+    const r2 = sym === 'SPY' ? r1 : await getDaily('SPY', force).catch(e => ({bars:[], source:'取得失敗', fetchedAt:new Date().toISOString(), warn:e.message}));
+    if(r1.bars.length < 60) throw new Error('データが少なすぎて分析できません（60日以上必要）');
+    S.symbol = sym; LS.set('lastSymbol', sym);
+    S.daily = r1.bars; S.weekly = toWeekly(r1.bars); S.spy = r2.bars;
+    S.A = analyze();
+    renderEnv(); renderChart(); renderSummary(); renderAnalysis(); updateSheet();
+    let msg = `${sym}：${srcText(r1)} ／ SPY：${srcText(r2)}　最終日 ${S.daily.at(-1).time.replace(/-/g,'/')}`;
+    if(r1.warn) msg += '　⚠ ' + r1.warn;
+    if(r2.warn) msg += '　⚠ SPY: ' + r2.warn;
+    if(S.daily.length < 200) msg += '　※200日線には200日以上のデータが必要です';
+    setStatus(msg, !!(r1.warn || r2.warn));
+  }catch(e){
+    setStatus(e.message || String(e), true);
+  }finally{
+    document.body.classList.remove('loading');
+    renderCacheInfo();
+  }
+}
+
+/* =========================================================
+   確認シート
+   ========================================================= */
+const SHEET_KEYS = () => $$('#tab-check [data-k]');
+function readSheet(){
+  const o = {};
+  SHEET_KEYS().forEach(el => { o[el.dataset.k] = el.type === 'checkbox' ? el.checked : el.value; });
+  return o;
+}
+function writeSheet(o){
+  SHEET_KEYS().forEach(el => { const v = o[el.dataset.k]; if(el.type === 'checkbox') el.checked = !!v; else el.value = v ?? ''; });
+}
+function updateSheet(){
+  const A = S.A, o = readSheet();
+  $('#sheetSym').textContent = A ? `銘柄：${S.symbol}　現在値 $${fmt(A.close)}　${A.envLabel}` : '銘柄：—（チャートで銘柄を表示すると自動判定が出ます）';
+  if(A){
+    const T = A.trend;
+    $('#h_hl').textContent = `自動判定：${T.structLabel}`;
+    const aligned = T.s50.dir === T.s200.dir;
+    $('#h_ma').textContent = `自動判定：50日線 ${T.s50.dir}／200日線 ${T.s200.dir}${aligned?'（揃っている）':'（揃っていない）'}`;
+    const envDir = A.env === 'up' ? '上昇' : A.env === 'down' ? '下降' : '横ばい';
+    $('#h_htf').textContent = `自動判定：週足 ${A.weekly}／日足 ${envDir}${A.weekly===envDir?'（揃っている）':'（揃っていない）'}`;
+    $('#h_ind').textContent = A.env === 'range' ? '自動判定：レンジ相場 → MACDのクロスは単独で判断しない。水平線を優先' : `自動判定：${A.envLabel} → 移動平均線・MACDが機能しやすい環境`;
+    if(!o.p_entry){ const el = $('[data-k="p_entry"]'); el.value = A.close.toFixed(2); o.p_entry = el.value; }
+  }
+  // 計算
+  const e = parseFloat(o.p_entry), s = parseFloat(o.p_stop), t = parseFloat(o.p_target);
+  const sp = (e>0 && s>0) ? (s/e-1)*100 : null, tp = (e>0 && t>0) ? (t/e-1)*100 : null;
+  $('#c_stop').textContent = sp == null ? '—' : pct(sp);
+  $('#c_stop').style.color = 'var(--down)';
+  $('#c_tgt').textContent = tp == null ? '—' : pct(tp);
+  $('#c_tgt').style.color = 'var(--up)';
+  const rr = (sp != null && tp != null && sp < 0) ? tp / -sp : null;
+  $('#c_rr').textContent = rr == null ? '—' : '1 : ' + rr.toFixed(2);
+  let hint = '';
+  if(sp != null && sp >= 0) hint = '⚠ 損切り価格がエントリー価格以上です（買いの場合）';
+  else if(rr != null && rr < 1.5) hint = '損益比が1.5未満です。利確目標と損切り位置を見直す余地があります。';
+  else if(A && s > 0){ const b = A.bands.find(x => s < x.bottom && x.bottom < e); if(b) hint = `損切りは価格帯 $${fmt(b.bottom)}〜$${fmt(b.top)} の下にあります。`; }
+  $('#c_hint').textContent = hint;
+
+  // 判定
+  const stop = o.s_fake || o.s_afterloss || o.s_unreal;
+  const checks = ['e_hl','e_ma','e_htf','e_ind','x_ready','m_reason','m_oneword','m_revenge'];
+  const nOk = checks.filter(k => o[k]).length;
+  const v = $('#sheetVerdict');
+  if(stop){ v.className = 'verdict stop'; v.innerHTML = '⛔ 新規エントリーを見送る<br><span style="font-size:13px;font-weight:600">見送り条件に当てはまっています</span>'; }
+  else if(nOk === checks.length && sp != null && sp < 0 && tp != null && tp > 0){ v.className = 'verdict ok'; v.innerHTML = `確認項目がすべて揃っています（${nOk}/${checks.length}）<br><span style="font-size:13px;font-weight:600">損切り ${pct(sp)} を必ず守る</span>`; }
+  else { v.className = 'verdict wait'; v.innerHTML = `確認中（${nOk}/${checks.length}）<br><span style="font-size:13px;font-weight:600">${(sp==null||tp==null)?'損切り価格と利確目標を入力してください':'揃っていない項目があります'}</span>`; }
+  LS.set('sheetDraft', o);
+  return {o, stop, nOk, total:checks.length, sp, tp, rr};
+}
+
+/* =========================================================
+   履歴
+   ========================================================= */
+function getHist(){ return LS.get('history', []); }
+function setHist(h){ if(!LS.set('history', h)) alert('保存できませんでした（端末の容量がいっぱいの可能性があります）'); }
+function saveSheet(){
+  const r = updateSheet();
+  if(!S.symbol){ alert('先にチャートで銘柄を表示してください'); return; }
+  const rec = {
+    id: Date.now(), date: new Date().toISOString(), symbol: S.symbol,
+    env: S.A ? S.A.envLabel : '', price: S.A ? S.A.close : null,
+    entry: r.o.p_entry, stop: r.o.p_stop, target: r.o.p_target, stopPct: r.sp, tgtPct: r.tp, rr: r.rr,
+    reason: r.o.t_reason, verdict: r.stop ? '見送り' : (r.nOk === r.total ? '条件OK' : `確認中 ${r.nOk}/${r.total}`),
+    sheet: r.o, review: {}
+  };
+  const h = getHist(); h.unshift(rec); setHist(h);
+  renderHist(); alert('履歴に保存しました。トレード後は「履歴」タブで振り返りを記入してください。');
+}
+const REVIEW = [
+  {k:'pnl', t:'① 結果（損益率 %）', type:'number', ph:'例：-3.2 / 5.1（見送りなら空欄）'},
+  {k:'plan', t:'② 計画どおりの価格・条件で入れたか', type:'select', opts:['','はい','いいえ','見送った']},
+  {k:'exit', t:'③ 損切り・利確は計画どおり実行できたか', type:'select', opts:['','はい','いいえ','まだ保有中']},
+  {k:'emotion', t:'④ 感情に流された場面はあったか', type:'textarea', ph:'例：含み益が減るのが怖くて早く利確した'},
+  {k:'next', t:'⑤ 次に活かすこと', type:'textarea', ph:'例：帯の下ヒゲは翌日の確認を待ってから入る'}
+];
+function renderHist(){
+  const h = getHist(), box = $('#histList');
+  if(!h.length){ box.innerHTML = '<div class="empty">まだ記録がありません。<br>「確認シート」から保存できます。</div>'; return; }
+  box.innerHTML = h.map(r => {
+    const dt = new Date(r.date).toLocaleString('ja-JP',{year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
+    const done = REVIEW.filter(x => r.review && r.review[x.k]).length;
+    const pnl = parseFloat(r.review?.pnl);
+    return `<details class="hist" data-id="${r.id}">
+      <summary><span><b>${esc(r.symbol)}</b> <span class="muted">${dt}</span><br>
+        <span class="pill ${r.verdict==='見送り'?'r':r.verdict==='条件OK'?'g':'y'}">${esc(r.verdict)}</span>
+        ${isFinite(pnl) ? `<span class="pill ${pnl>=0?'g':'r'}">${pct(pnl)}</span>` : ''}</span>
+        <span class="pill ${done===5?'g':'n'}">振り返り ${done}/5</span></summary>
+      <div style="margin-top:8px">
+        <div class="kv"><span>環境</span><span>${esc(r.env)}</span></div>
+        <div class="kv"><span>エントリー / 損切り / 利確</span><span>$${esc(r.entry||'—')} / $${esc(r.stop||'—')} / $${esc(r.target||'—')}</span></div>
+        <div class="kv"><span>損切りまで / 損益比</span><span>${pct(r.stopPct)} / ${r.rr? '1:'+r.rr.toFixed(2) : '—'}</span></div>
+        <div class="kv"><span>理由</span><span style="text-align:right">${esc(r.reason||'—')}</span></div>
+        <h3>トレード後の振り返り</h3>
+        ${REVIEW.map(x => `<div class="field"><label>${x.t}</label>${
+          x.type === 'select' ? `<select data-rv="${x.k}">${x.opts.map(o => `<option ${r.review?.[x.k]===o?'selected':''}>${o}</option>`).join('')}</select>`
+          : x.type === 'textarea' ? `<textarea data-rv="${x.k}" placeholder="${x.ph}">${esc(r.review?.[x.k]||'')}</textarea>`
+          : `<input type="number" inputmode="decimal" step="0.1" data-rv="${x.k}" placeholder="${x.ph}" value="${esc(r.review?.[x.k]||'')}">`}</div>`).join('')}
+        <div class="row"><span class="muted" style="flex:1">入力すると自動で保存されます</span><button class="btn danger small" data-del="${r.id}">削除</button></div>
+      </div></details>`;
+  }).join('');
+}
+$('#histList').addEventListener('input', e => {
+  const el = e.target; if(!el.dataset.rv) return;
+  const id = +el.closest('details').dataset.id;
+  const h = getHist(); const r = h.find(x => x.id === id); if(!r) return;
+  r.review = r.review || {}; r.review[el.dataset.rv] = el.value; setHist(h);
+});
+$('#histList').addEventListener('change', e => { if(e.target.dataset.rv){ const open = e.target.closest('details').dataset.id; renderHist(); const d = $(`details[data-id="${open}"]`); if(d) d.open = true; } });
+$('#histList').addEventListener('click', e => {
+  const id = e.target.dataset.del; if(!id) return;
+  if(!confirm('この記録を削除しますか？')) return;
+  setHist(getHist().filter(x => x.id !== +id)); renderHist();
+});
+
+/* =========================================================
+   設定
+   ========================================================= */
+function renderCacheInfo(){
+  const today = new Date().toISOString().slice(0,10);
+  const c = LS.get('apiCount', {day:today, n:0});
+  $('#apiCount').textContent = (c.day === today ? c.n : 0) + '回';
+  const idx = LS.get('pxIndex', []);
+  $('#cacheList').textContent = idx.length ? idx.map(k => k.split(':').pop()).join('、') : '—';
+}
+function renderSettings(){
+  $('#provSel').value = S.provider;
+  $('#keyInput').value = S.apiKeys[S.provider] || '';
+  $('#keyInput').disabled = S.provider === 'demo';
+  $('#ttlSel').value = String(S.ttlMin);
+  $('#keyMsg').textContent = S.provider === 'demo' ? 'デモデータは架空の値動きです。分析機能を試すときに使ってください。' : (S.apiKeys[S.provider] ? 'APIキーは保存済みです' : 'APIキーが未設定です');
+  renderCacheInfo();
+}
+$('#provSel').addEventListener('change', e => { S.provider = e.target.value; LS.set('provider', S.provider); renderSettings(); });
+$('#saveKey').addEventListener('click', () => {
+  S.apiKeys[S.provider] = $('#keyInput').value.trim(); LS.set('apiKeys', S.apiKeys);
+  $('#keyMsg').textContent = '保存しました'; });
+$('#toggleKey').addEventListener('click', e => { const k = $('#keyInput'); k.type = k.type === 'password' ? 'text' : 'password'; e.target.textContent = k.type === 'password' ? '表示' : '隠す'; });
+$('#ttlSel').addEventListener('change', e => { S.ttlMin = +e.target.value; LS.set('ttlMin', S.ttlMin); });
+$('#clearCache').addEventListener('click', () => {
+  if(!confirm('保存した株価データを削除しますか？（設定・履歴は消えません）')) return;
+  LS.get('pxIndex', []).forEach(k => LS.del(k)); LS.set('pxIndex', []); renderCacheInfo();
+});
+
+/* =========================================================
+   イベント・起動
+   ========================================================= */
+$('#loadBtn').addEventListener('click', () => load(false));
+$('#symInput').addEventListener('keydown', e => { if(e.key === 'Enter') load(false); });
+$('#refreshBtn').addEventListener('click', () => {
+  if(S.provider !== 'demo' && !confirm('キャッシュを使わずにAPIから取り直します（API回数を2回使います）。よろしいですか？')) return;
+  load(true);
+});
+$('#tfSeg').addEventListener('click', e => {
+  const tf = e.target.dataset.tf; if(!tf) return;
+  S.tf = tf; $$('#tfSeg button').forEach(b => b.classList.toggle('on', b.dataset.tf === tf));
+  renderChart(); // 再取得はしない（日足から週足を作成）
+});
+$('#cmpSeg').addEventListener('click', e => {
+  const dd = e.target.dataset.d; if(!dd) return;
+  S.cmpDays = +dd; $$('#cmpSeg button').forEach(b => b.classList.toggle('on', b.dataset.d === dd));
+  renderCompare();
+});
+$('#tabs').addEventListener('click', e => {
+  const b = e.target.closest('button'); if(!b) return;
+  $$('#tabs button').forEach(x => x.classList.toggle('on', x === b));
+  $$('.tab').forEach(t => t.classList.toggle('on', t.id === 'tab-' + b.dataset.tab));
+  if(b.dataset.tab === 'set') renderSettings();
+  if(b.dataset.tab === 'hist') renderHist();
+  if(b.dataset.tab === 'analysis' && cmpChart) setTimeout(() => cmpChart.timeScale().fitContent(), 50);
+  window.scrollTo(0,0);
+});
+$('#tab-check').addEventListener('input', updateSheet);
+$('#tab-check').addEventListener('change', updateSheet);
+$('#saveSheet').addEventListener('click', saveSheet);
+$('#clearSheet').addEventListener('click', () => { if(confirm('確認シートの入力をクリアしますか？')){ writeSheet({}); updateSheet(); } });
+
+(function init(){
+  if(!LWC_OK){ setStatus('チャート部品を読み込めませんでした。通信状況を確認して再読み込みしてください。', true); }
+  initCharts();
+  writeSheet(LS.get('sheetDraft', {}));
+  updateSheet(); renderHist(); renderSettings();
+  if(S.symbol){ $('#symInput').value = S.symbol; }
+  const hasKey = S.provider === 'demo' || (S.apiKeys[S.provider]||'').trim();
+  if(!hasKey){
+    $('#envBox').innerHTML = '最初に「設定」タブでAPIキーを入力してください（APIキーなしで試すなら取得先を「デモデータ」に）';
+  } else if(S.symbol){
+    load(false); // キャッシュが新しければAPIは呼ばれない
+  }
+})();
+</script>
+</body>
+</html>
